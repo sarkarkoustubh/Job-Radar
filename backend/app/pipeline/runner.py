@@ -11,7 +11,6 @@ or silently marked `NOT_ELIGIBLE` on crawl/link/extraction errors.
 from __future__ import annotations
 
 from datetime import date
-import inspect
 import json
 import logging
 from pathlib import Path
@@ -25,7 +24,9 @@ from app.ai.post_extractor import extract_posts
 from app.ai.provider import resolve_api_key
 from app.ai.summariser import generate_role_overview
 from app.config import DATA_DIR
-from app.connectors.base import BaseConnector, detect_anti_bot, get_connector
+from app.connectors.base import BaseConnector
+from app.connectors.parsing import detect_anti_bot
+from app.connectors.registry import get_connector
 from app.db.models import (
     AISummary,
     AdSighting,
@@ -64,7 +65,6 @@ from app.schemas import (
     ProfileWhoIAm,
     RunStatus,
     Sighting,
-    Verdict,
 )
 
 logger = logging.getLogger(__name__)

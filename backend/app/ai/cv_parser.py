@@ -7,7 +7,7 @@ import os
 import re
 from datetime import date
 
-from app.ai.post_extractor import normalize_date_str
+from app.utils.dates import normalize_date_str
 from app.ai.provider import get_provider
 from app.schemas import ProfileWhoIAm
 

@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from app.connectors.base import BaseConnector, register_connector
+from app.connectors.base import BaseConnector
+from app.connectors.registry import register_connector
 from app.schemas import ConnectorEnumerationResult
 
 

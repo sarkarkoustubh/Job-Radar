@@ -9,16 +9,11 @@ from urllib.parse import urljoin, urlparse
 from bs4 import BeautifulSoup
 import httpx
 
-from app.connectors.base import (
-    BaseConnector,
-    canonicalize_url,
-    clean_html_text,
-    normalize_host,
-    parse_date_flexible,
-    parse_rss_feed,
-    register_connector,
-    strip_www,
-)
+from app.connectors.base import BaseConnector
+from app.connectors.parsing import clean_html_text, parse_rss_feed
+from app.connectors.registry import register_connector
+from app.connectors.urls import canonicalize_url, normalize_host, strip_www
+from app.utils.dates import parse_date_flexible
 from app.schemas import BoundaryProof, ConnectorEnumerationResult, Sighting
 
 

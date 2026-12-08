@@ -15,15 +15,12 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from app.connectors.base import (
-    BaseConnector,
-    canonicalize_url,
-    clean_html_text,
-    parse_date_flexible,
-    parse_rss_feed,
-    register_connector,
-)
-from app.schemas import BoundaryProof, ConnectorEnumerationResult, Sighting
+from app.connectors.base import BaseConnector
+from app.connectors.parsing import clean_html_text, parse_rss_feed
+from app.connectors.registry import register_connector
+from app.connectors.urls import canonicalize_url
+from app.utils.dates import parse_date_flexible
+from app.schemas import ConnectorEnumerationResult, Sighting
 
 _LAST_DATE_SPLIT_RE = re.compile(r"\s*\|\s*Last\s*Date\s*:\s*(.+)$", re.I)
 _YEAR_PATH_RE = re.compile(r"/20\d{2}/[^/]+")

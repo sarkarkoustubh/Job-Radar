@@ -12,7 +12,7 @@ from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.database import SessionLocal
+from app.db import database
 from app.db.models import Run, Setting, Source
 from app.pipeline.runner import PipelineRunner, get_active_or_default_profile
 
@@ -34,7 +34,7 @@ def _parse_hhmm(raw: str | None) -> tuple[int, int]:
 
 def run_scheduled_scan() -> None:
     """Execute an automated background scan run across all enabled sources."""
-    with SessionLocal() as db:
+    with database.SessionLocal() as db:
         lookback_row = db.get(Setting, "auto_scan_lookback_days")
         freq_row = db.get(Setting, "schedule_frequency")
         freq = str(freq_row.get_value() if freq_row else "daily").lower()
@@ -68,7 +68,7 @@ def run_scheduled_scan() -> None:
         db.commit()
         run_id = run.id
 
-    with SessionLocal() as exec_db:
+    with database.SessionLocal() as exec_db:
         try:
             PipelineRunner().execute_run(exec_db, run_id)
         except Exception:
@@ -109,7 +109,7 @@ class ScanScheduler:
     def reconfigure_from_db(self, db: Session | None = None) -> dict[str, Any]:
         """Synchronize scheduled cron job from DB `settings` rows."""
         owns = db is None
-        session = SessionLocal() if owns else db
+        session = database.SessionLocal() if owns else db
         assert session is not None
         try:
             settings_map = {

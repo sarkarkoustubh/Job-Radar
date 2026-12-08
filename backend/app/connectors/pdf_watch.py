@@ -13,7 +13,10 @@ import httpx
 import pymupdf
 
 from app.config import DEFAULT_WATCH_DIR
-from app.connectors.base import BaseConnector, is_official_domain, parse_date_flexible, register_connector
+from app.connectors.base import BaseConnector
+from app.connectors.registry import register_connector
+from app.connectors.urls import is_official_domain
+from app.utils.dates import parse_date_flexible
 from app.schemas import BoundaryProof, ConnectorEnumerationResult, Sighting
 
 # Pattern matching Employment News filename edition ranges:

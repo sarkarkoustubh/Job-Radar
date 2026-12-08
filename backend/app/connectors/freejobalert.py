@@ -12,15 +12,11 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from app.connectors.base import (
-    BaseConnector,
-    canonicalize_url,
-    clean_html_text,
-    parse_date_flexible,
-    parse_rss_feed,
-    parse_sitemap_xml,
-    register_connector,
-)
+from app.connectors.base import BaseConnector
+from app.connectors.parsing import clean_html_text, parse_rss_feed, parse_sitemap_xml
+from app.connectors.registry import register_connector
+from app.connectors.urls import canonicalize_url
+from app.utils.dates import parse_date_flexible
 from app.schemas import BoundaryProof, ConnectorEnumerationResult, Sighting
 
 

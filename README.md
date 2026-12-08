@@ -6,7 +6,7 @@ For a date range you choose, Job Radar walks every advertisement listed on the c
 
 It runs entirely on your machine: a FastAPI backend with a SQLite database, and a React web UI. A Gemini API key is optional; without one, rule-based extraction and summaries are used.
 
-> More documentation: [PRD.md](PRD.md) · [REQUIREMENTS.md](REQUIREMENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DESIGN.md](DESIGN.md) · [docs/source_probe.md](docs/source_probe.md) · [CLAUDE.md](CLAUDE.md) (contributor/agent guide)
+> More documentation: [PRD.md](docs/PRD.md) · [REQUIREMENTS.md](docs/REQUIREMENTS.md) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [DESIGN.md](docs/DESIGN.md) · [docs/source_probe.md](docs/source_probe.md) · [CLAUDE.md](CLAUDE.md) (contributor/agent guide)
 
 ---
 
@@ -51,17 +51,23 @@ job-radar/
 │   │   ├── eligibility/   # Data-driven eligibility & preference rules + 3-mode engine
 │   │   ├── pipeline/      # Fetcher, official-link resolver, PDF/OCR extractor, dedupe, auditor, runner
 │   │   ├── storage/       # Content-addressed SHA-256 artifact store
+│   │   ├── utils/         # Framework-free helpers (date parsing)
 │   │   ├── config.py      # Paths, env vars, official domain suffixes
 │   │   ├── schemas.py     # Shared Pydantic models & enums (AdState, Verdict, MatchMode, ...)
 │   │   ├── scheduler.py   # APScheduler daily/weekly auto-scan
 │   │   └── main.py        # FastAPI app entrypoint (also serves the built SPA)
 │   ├── tests/             # Pytest suite (completeness, eligibility modes, PDF/dedupe, API E2E)
-│   └── requirements.txt
+│   ├── requirements.txt       # Runtime dependencies
+│   └── requirements-dev.txt   # + test tooling (pytest)
 ├── frontend/              # React 19 + TypeScript + Vite 6 + Tailwind CSS 3 SPA
 ├── data/                  # Runtime only (git-ignored): job_radar.db, artifacts/, uploads/
-├── docs/                  # Source probe report
-├── start_job_radar.bat    # One-click launcher (Windows cmd)
-└── start_job_radar.ps1    # One-click launcher (PowerShell)
+├── docs/                  # ARCHITECTURE, PRD, REQUIREMENTS, DESIGN, source probe report
+├── scripts/
+│   ├── setup.bat              # One-time setup: venv + backend deps + frontend deps + build
+│   ├── start_job_radar.bat    # One-click launcher (Windows cmd)
+│   └── start_job_radar.ps1    # One-click launcher (PowerShell)
+├── pytest.ini             # Test config (sets pythonpath=backend)
+└── CLAUDE.md              # Contributor / AI-assistant guide
 ```
 
 ---
@@ -80,12 +86,14 @@ job-radar/
 
 Run all commands from the project root folder (`job-radar/`).
 
+**Quick setup:** run `scripts\setup.bat` once. It does steps 1 and 2 below for you.
+
 ### 1. Backend
 
 ```powershell
 # Create the virtual environment once, if .venv does not exist yet
 python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
 ```
 
 ### 2. Frontend
@@ -104,10 +112,10 @@ npm.cmd --prefix frontend run build
 Build the frontend first (step 2 above), then run:
 
 ```powershell
-.\start_job_radar.ps1            # options: -Port 8000 -BindHost 127.0.0.1 -NoBrowser
+.\scripts\start_job_radar.ps1    # options: -Port 8000 -BindHost 127.0.0.1 -NoBrowser
 ```
 
-or double-click `start_job_radar.bat` (pass `--no-browser` to skip opening the browser).
+or double-click `scripts\start_job_radar.bat` (pass `--no-browser` to skip opening the browser).
 
 The launcher starts the server at **http://127.0.0.1:8000** and opens your browser there.
 
@@ -178,9 +186,10 @@ Most settings can be changed on the **Settings** page (`/settings`); values save
 ### Backend (pytest)
 
 ```powershell
-$env:PYTHONPATH = "backend"
-.venv\Scripts\python.exe -m pytest backend\tests -v
+.venv\Scripts\python.exe -m pytest -v
 ```
+
+`pytest.ini` sets the import path, so no `PYTHONPATH` is needed for tests.
 
 The 16 tests cover the completeness audit, the eligibility modes, PDF parsing and de-duplication, and the API end to end. They use a temporary SQLite database and injected or mocked HTTP clients, so they need no network access. One test reads a real Employment News PDF from `d:\Downloads` and is skipped when that file is absent.
 

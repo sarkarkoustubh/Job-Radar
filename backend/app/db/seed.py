@@ -10,7 +10,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import DEFAULT_GEMINI_MODEL, DEFAULT_WATCH_DIR
-from app.db.database import SessionLocal, init_db
+from app.db import database
+from app.db.database import init_db
 from app.db.models import Profile, Setting, Source
 from app.schemas import MatchMode, ProfileWhatIWant, ProfileWhoIAm
 
@@ -148,7 +149,7 @@ def seed_db(db: Session | None = None) -> dict[str, Any]:
     owns_session = db is None
     if owns_session:
         init_db()
-        session = SessionLocal()
+        session = database.SessionLocal()
     else:
         session = db
 

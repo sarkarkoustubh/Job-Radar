@@ -1,12 +1,12 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
-set "PYTHONPATH=%~dp0backend"
+set "PYTHONPATH=%CD%\backend"
 set "JOB_RADAR_URL=http://127.0.0.1:8000"
 
 if not exist ".venv\Scripts\python.exe" (
-    echo [ERROR] Python virtual environment not found at "%~dp0.venv\Scripts\python.exe".
+    echo [ERROR] Python virtual environment not found at "%CD%\.venv\Scripts\python.exe". Run scripts\setup.bat first.
     pause
     exit /b 1
 )

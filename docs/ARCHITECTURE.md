@@ -65,10 +65,11 @@ flowchart LR
 | `schemas.py` | Shared Pydantic models & enums: `AdState`, `MatchMode`, `Verdict`, `RunStatus`, `TrackerStatus`, `Sighting`, `BoundaryProof`, `ConnectorEnumerationResult`, `ExtractedPost`, `ProfileWhoIAm`, `ProfileWhatIWant`, `CriterionCheck`, `EvaluationResult`, `RoleOverview` |
 | `db/` | `database.py` (engine, `SessionLocal`, `get_db`, `init_db`), `models.py` (ORM), `seed.py` (idempotent defaults) |
 | `api/` | REST routers: `jobs`, `runs`, `profiles`, `sources`, `tracker`, `settings` |
-| `connectors/` | `BaseConnector` + registry; 7 Tier-1 site connectors; `pdf_watch`; `generic_config` |
+| `connectors/` | `base.py` (`BaseConnector`), `registry.py`, `urls.py` (allow-list, official-domain check), `parsing.py` (HTML/RSS/sitemap/anti-bot); 7 Tier-1 site connectors; `pdf_watch`; `generic_config` |
 | `pipeline/` | `fetcher`, `official_resolver`, `extractor`, `dedupe`, `auditor`, `runner` |
-| `eligibility/` | `rules.py` (taxonomies, rule evaluators, `RuleDefinition`), `engine.py` (3-mode resolution + verdict) |
-| `ai/` | `provider.py` (Gemini/fallback switch), `post_extractor.py`, `cv_parser.py`, `summariser.py` |
+| `eligibility/` | `rules.py` (`RuleDefinition`, default rule lists, declarative builder), `criteria.py` (eligibility evaluators), `preferences.py` (preference evaluators), `taxonomy.py` (degree/subject/exam/city tables), `evidence.py`, `engine.py` (3-mode resolution + verdict) |
+| `ai/` | `provider.py` (Gemini/fallback switch), `post_extractor.py` (Gemini path + dispatcher), `deterministic_post_extractor.py` (regex fallback), `cv_parser.py`, `summariser.py` |
+| `utils/` | `dates.py`: shared date parsing (`parse_date_flexible`, `normalize_date_str`) |
 | `storage/files.py` | Content-addressed artifact store with path-traversal-safe SHA-256 validation |
 | `scheduler.py` | `ScanScheduler` singleton; reads schedule settings from DB; `run_scheduled_scan()` |
 
@@ -206,7 +207,7 @@ def extract_candidate_official_links(self, listing_html: str, listing_url: str) 
 | `pdf_watch` | local folder | Matches `eneversion.nic.in_epaper_*.pdf`; parses edition dates from filename; splits text-layer PDFs on `Advt. No.` / institution headers; image-only PDFs → one sighting tagged `SCANNED_PDF_REQUIRES_OCR`; honours `<name>.ocr.txt`/`.txt` sidecars |
 | `generic_config` | user-added | CSS selectors (`item_selector`, `title_selector`, `link_selector`, `date_selector`, `date_format`), pagination by `next_page_selector` or `page_url_template` (`{page}`), or `rss_url` |
 
-Probe findings for each Tier-1 site are documented in [docs/source_probe.md](docs/source_probe.md).
+Probe findings for each Tier-1 site are documented in [docs/source_probe.md](source_probe.md).
 
 ### 4.4 Official link resolution (`pipeline/official_resolver.py`)
 
@@ -223,7 +224,7 @@ Probe findings for each Tier-1 site are documented in [docs/source_probe.md](doc
   - PDF → PyMuPDF text + embedded links. If average < **100 chars/page** → scanned: use sidecar OCR text if provided, else Gemini Vision OCR (pages rasterised at 180 dpi, max 25 pages), else `FAILED: Scanned PDF requires OCR / Gemini API key`.
   - HTML/text → visible text + links.
   - E-paper segments use the segment's own text instead of the whole PDF.
-- **Post extraction** (`ai/post_extractor.py`): Gemini structured JSON (`temperature 0`, first 45 000 chars, quotes forced to be verbatim) with post-processing that re-anchors quotes to the source text; deterministic regex parser as fallback (splits multi-post ads, extracts dates, vacancies, pay level, age, degrees/subjects, marks, exams, Ph.D./NET exemption, essential experience).
+- **Post extraction** (`ai/post_extractor.py`, fallback in `ai/deterministic_post_extractor.py`): Gemini structured JSON (`temperature 0`, first 45 000 chars, quotes forced to be verbatim) with post-processing that re-anchors quotes to the source text; deterministic regex parser as fallback (splits multi-post ads, extracts dates, vacancies, pay level, age, degrees/subjects, marks, exams, Ph.D./NET exemption, essential experience).
 - **Role overview** (`ai/summariser.py`): Gemini JSON, or archetype-based deterministic text. Always flagged `is_ai_generated=True`.
 - **CV parsing** (`ai/cv_parser.py`): PDF/DOCX/TXT → text → Gemini or regex → `ProfileWhoIAm`.
 - **De-duplication** (`pipeline/dedupe.py`): (a) same `doc_sha256` as an already-`EVALUATED` ad; (b) same normalised `(organization, advt_no)` (stop-word-stripped org tokens, prefix-stripped advt no) as an ad at `POSTS_EXTRACTED`/`EVALUATED`. E-paper segments from one PDF share a SHA-256, so they are keyed `epaper_seg:<listing_url>` and skip SHA dedupe.

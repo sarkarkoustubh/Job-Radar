@@ -25,10 +25,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.cv_parser import choose_highest_degree
-from app.ai.post_extractor import normalize_date_str
+from app.utils.dates import normalize_date_str
 from app.ai.summariser import generate_role_overview
 from app.api.runs import format_state_history
-from app.connectors.base import parse_date_flexible
+from app.utils.dates import parse_date_flexible
 from app.db.database import get_db
 from app.db.models import (
     AISummary,
@@ -40,7 +40,7 @@ from app.db.models import (
     Tracker,
 )
 from app.db.seed import seed_db
-from app.eligibility.rules import canonicalize_degree
+from app.eligibility.taxonomy import canonicalize_degree
 from app.pipeline.runner import (
     evaluate_post_for_profile,
     get_active_or_default_profile,

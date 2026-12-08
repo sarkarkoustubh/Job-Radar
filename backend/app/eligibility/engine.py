@@ -10,8 +10,8 @@ from app.eligibility.rules import (
     DEFAULT_ELIGIBILITY_RULES,
     DEFAULT_PREFERENCE_RULES,
     RuleDefinition,
-    canonicalize_degree,
 )
+from app.eligibility.taxonomy import canonicalize_degree
 from app.schemas import (
     CriterionCheck,
     EvaluationResult,

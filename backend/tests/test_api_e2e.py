@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Generator
-from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +14,6 @@ from sqlalchemy.orm import Session
 from app.api import sources as sources_api
 from app.db.database import get_db
 from app.main import app
-from app.pipeline.runner import PipelineRunner
 from app.schemas import AdState, RunStatus
 
 from tests.fixtures import (

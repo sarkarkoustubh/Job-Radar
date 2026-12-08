@@ -179,7 +179,6 @@ class Fetcher:
             ),
             "Accept-Language": "en-IN,en-GB;q=0.9,en;q=0.8",
         }
-        last_error: str | None = None
         attempts = max(1, self.max_retries + 1)
 
         if self._external_client is not None:

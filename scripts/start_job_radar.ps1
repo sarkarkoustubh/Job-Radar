@@ -5,15 +5,16 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-Set-Location -Path $PSScriptRoot
+$RepoRoot = Split-Path -Path $PSScriptRoot -Parent
+Set-Location -Path $RepoRoot
 
-$PythonExe = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
+$PythonExe = Join-Path $RepoRoot ".venv\Scripts\python.exe"
 if (-not (Test-Path $PythonExe)) {
     Write-Error "Python virtual environment not found at $PythonExe"
     exit 1
 }
 
-$env:PYTHONPATH = Join-Path $PSScriptRoot "backend"
+$env:PYTHONPATH = Join-Path $RepoRoot "backend"
 $Url = "http://${BindHost}:${Port}"
 
 Write-Host "============================================================" -ForegroundColor Cyan
