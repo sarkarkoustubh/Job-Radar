@@ -410,7 +410,7 @@ export function JobsPage() {
       {result && hasCompanies && (
         <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
           <aside className={`${showFilters ? 'block' : 'hidden'} lg:block`}>
-            <div className="card p-4 lg:sticky lg:top-20">
+            <div className="card p-4 lg:sticky lg:top-6">
               <FilterPanel
                 filters={filters}
                 facets={result.facets}

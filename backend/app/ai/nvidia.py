@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import logging
 import os
+import time
 from typing import Any
 
 import httpx
@@ -18,10 +19,11 @@ import httpx
 logger = logging.getLogger(__name__)
 
 BASE_URL = "https://integrate.api.nvidia.com/v1"
-DEFAULT_NVIDIA_MODEL = "mistralai/mistral-large-4-1t-a52b"
-TIMEOUT_SECONDS = 120.0
+DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"  # fast, reads text and images
+TIMEOUT_SECONDS = 90.0
 MAX_TOKENS = 8192
 MAX_PDF_PAGES = 4
+RETRY_DELAY_SECONDS = 2.0
 
 # Tests set this to an httpx.MockTransport; in the app it stays None (a normal connection).
 _TRANSPORT: httpx.BaseTransport | None = None
@@ -103,6 +105,9 @@ def chat(
             resp = client.post(f"{BASE_URL}/chat/completions", json=body, headers=headers)
             if resp.status_code == 400 and json_mode:  # some models do not take response_format
                 body.pop("response_format", None)
+                resp = client.post(f"{BASE_URL}/chat/completions", json=body, headers=headers)
+            if resp.status_code in (429, 503):  # free endpoints are sometimes overloaded for a moment
+                time.sleep(RETRY_DELAY_SECONDS)
                 resp = client.post(f"{BASE_URL}/chat/completions", json=body, headers=headers)
         if resp.status_code != 200:
             logger.warning("NVIDIA request failed: HTTP %s (%s).", resp.status_code, resp.text[:200])

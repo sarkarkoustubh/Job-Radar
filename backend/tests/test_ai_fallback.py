@@ -31,6 +31,7 @@ def _mock(monkeypatch: pytest.MonkeyPatch, replies: list[Any]) -> list[dict[str,
         return httpx.Response(200, json={"choices": [{"message": {"content": reply}}]})
 
     monkeypatch.setattr(nvidia, "_TRANSPORT", httpx.MockTransport(handler))
+    monkeypatch.setattr(nvidia, "RETRY_DELAY_SECONDS", 0)
     return seen
 
 
@@ -56,7 +57,7 @@ def test_nvidia_answers_when_gemini_is_not_set(monkeypatch: pytest.MonkeyPatch) 
 def test_json_mode_retry_images_and_bad_replies(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NVIDIA_API_KEY", "nvapi-test")
     monkeypatch.setenv("NVIDIA_MODEL", "some/other-model")
-    seen = _mock(monkeypatch, [400, 'Sure! {"name": "B"} hope that helps', "not json at all", 500])
+    seen = _mock(monkeypatch, [400, 'Sure! {"name": "B"} hope that helps', "not json at all", 500, 503, '{"n": 1}'])
     p = AIProvider()
     assert p.generate_json("x", attachments=[(b"\x89PNG fake", "image/png")]) == {"name": "B"}
     assert "response_format" not in seen[1]["body"] and seen[1]["body"]["model"] == "some/other-model"
@@ -64,6 +65,7 @@ def test_json_mode_retry_images_and_bad_replies(monkeypatch: pytest.MonkeyPatch)
     assert content[1]["image_url"]["url"].startswith("data:image/png;base64,")
     assert p.generate_json("x") is None  # a reply that is not JSON
     assert p.generate_text("x") is None  # server error
+    assert p.generate_json("x") == {"n": 1}  # "overloaded" is retried once
 
 
 def test_gemini_failure_falls_back_and_pauses_gemini(monkeypatch: pytest.MonkeyPatch) -> None:
