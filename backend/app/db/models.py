@@ -162,6 +162,18 @@ class JobPosting(Base):
     apply_by: Mapped[str | None] = mapped_column(String(10), nullable=True)  # last date to apply
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    apply_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)  # where a job board says to apply
+    # Verification against the organisation's own advertisement (jobs/verify.py):
+    # official = the job came from the organisation's own site; verified = a third-party listing whose
+    # official advertisement was found and read; not_found / mismatch / not_a_job = see verify_note.
+    verify_status: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
+    verify_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    official_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)  # the advertisement itself
+    official_site: Mapped[str | None] = mapped_column(String(300), nullable=True)  # host of the organisation's site
+    official_text: Mapped[str | None] = mapped_column(Text, nullable=True)  # the advertisement's text (trimmed)
+    criteria_json: Mapped[str | None] = mapped_column(Text, nullable=True)  # eligibility rules read from it
+    fingerprint: Mapped[str | None] = mapped_column(String(300), nullable=True, index=True)  # duplicate detection
 
 
 class JobInsight(Base):

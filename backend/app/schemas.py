@@ -42,6 +42,9 @@ class ProfileWhoIAm(BaseModel):
     details: dict[str, Any] | None = Field(
         default=None, description="The full profile form (camelCase, docs/PROFILE_FIELDS_SPEC.md) when filled"
     )
+    manual_details: dict[str, Any] | None = Field(
+        default=None, description="The step-by-step manual entry form (frontend/src/types/manualProfile.ts) when filled"
+    )
 
 
 class ProfileWhatIWant(BaseModel):

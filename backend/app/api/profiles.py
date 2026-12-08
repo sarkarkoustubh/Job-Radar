@@ -33,8 +33,10 @@ class ProfileCreatePayload(BaseModel):
 class ProfileUpdatePayload(BaseModel):
     name: str | None = None
     mode: str | None = None
-    who_i_am: ProfileWhoIAm | dict[str, Any] | None = None
-    what_i_want: ProfileWhatIWant | dict[str, Any] | None = None
+    # Plain dicts (not the models): Pydantic would otherwise coerce a partial dict into the model, so a
+    # partial update would reset every other field to its default instead of merging with stored values.
+    who_i_am: dict[str, Any] | None = None
+    what_i_want: dict[str, Any] | None = None
     is_default: bool | None = None
 
 
@@ -115,15 +117,9 @@ def update_profile(profile_id: int, payload: ProfileUpdatePayload, db: Session =
     if payload.mode is not None:
         prof.mode = _normalize_mode(payload.mode)
     if payload.who_i_am is not None:
-        prof.set_who_i_am(
-            payload.who_i_am if isinstance(payload.who_i_am, ProfileWhoIAm)
-            else ProfileWhoIAm.model_validate({**prof.get_who_i_am().model_dump(), **payload.who_i_am})
-        )
+        prof.set_who_i_am(ProfileWhoIAm.model_validate({**prof.get_who_i_am().model_dump(), **payload.who_i_am}))
     if payload.what_i_want is not None:
-        prof.set_what_i_want(
-            payload.what_i_want if isinstance(payload.what_i_want, ProfileWhatIWant)
-            else ProfileWhatIWant.model_validate({**prof.get_what_i_want().model_dump(), **payload.what_i_want})
-        )
+        prof.set_what_i_want(ProfileWhatIWant.model_validate({**prof.get_what_i_want().model_dump(), **payload.what_i_want}))
     if payload.is_default is True:
         for other in db.scalars(select(Profile).where(Profile.id != prof.id)).all():
             other.is_default = False

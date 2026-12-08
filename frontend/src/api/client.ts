@@ -8,10 +8,12 @@ import type {
   JobInsights,
   JobSearchRequest,
   JobSearchResponse,
+  JobSitesResponse,
   ProfileForm,
   ProfileSummary,
   ResumeParseResult,
 } from '../types/api'
+import type { FullProfile, MatchMode, ProfileWhatIWant, ProfileWhoIAm } from '../types/manualProfile'
 
 const API_BASE = '/api'
 
@@ -90,6 +92,8 @@ export const api = {
 
   jobsMeta: () => request<{ jobBoards: boolean }>('/jobs/meta'),
 
+  jobSites: () => request<JobSitesResponse>('/jobs/sites'),
+
   searchJobs: (payload: JobSearchRequest) =>
     request<JobSearchResponse>('/jobs/search', { method: 'POST', body: JSON.stringify(payload) }),
 
@@ -107,4 +111,15 @@ export const api = {
   markAlertSeen: (id: number) => request<JobAlert>(`/alerts/${id}/seen`, { method: 'POST' }),
 
   deleteAlert: (id: number) => request<{ deleted: number }>(`/alerts/${id}`, { method: 'DELETE' }),
+  // Manual entry form (/profile/manual): reads and merges into the full profile.
+  getProfile: (profileId: number) => request<FullProfile>(`/profiles/${profileId}`),
+
+  updateProfile: (
+    profileId: number,
+    payload: Partial<{ name: string; mode: MatchMode; who_i_am: Partial<ProfileWhoIAm>; what_i_want: Partial<ProfileWhatIWant> }>,
+  ) =>
+    request<FullProfile>(`/profiles/${profileId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
 }

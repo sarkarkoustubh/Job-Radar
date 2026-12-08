@@ -1,0 +1,1362 @@
+[
+ {
+  "name": "Naukri",
+  "domain": "naukri.com",
+  "url": "https://www.naukri.com",
+  "category": "India: major job portals (private sector)",
+  "bestFor": "All white-collar roles; largest Indian resume database. Ranked the most visited jobs-and-career site in India by Similarweb (Oct 2026).",
+  "reliability": "High",
+  "searchUrl": "https://www.naukri.com/{q}-jobs-in-{l}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "LinkedIn Jobs",
+  "domain": "linkedin.com/jobs",
+  "url": "https://linkedin.com/jobs",
+  "category": "India: major job portals (private sector)",
+  "bestFor": "Professional roles, networking, recruiters reaching out",
+  "reliability": "High",
+  "searchUrl": "https://www.linkedin.com/jobs/search/?keywords={q}&location={l}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Indeed India",
+  "domain": "in.indeed.com",
+  "url": "https://in.indeed.com",
+  "category": "India: major job portals (private sector)",
+  "bestFor": "Very large volume, all levels. Second in Similarweb's Indian jobs-and-career ranking.",
+  "reliability": "High",
+  "searchUrl": "https://in.indeed.com/jobs?q={q}&l={l}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "foundit (formerly Monster India)",
+  "domain": "foundit.in",
+  "url": "https://www.foundit.in",
+  "category": "India: major job portals (private sector)",
+  "bestFor": "Mid-level corporate roles. Topped Exploding Topics' India recruitment list (Mar 2026).",
+  "reliability": "High",
+  "searchUrl": "https://www.foundit.in/srp/results?query={q}&locations={l}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Shine",
+  "domain": "shine.com",
+  "url": "https://www.shine.com",
+  "category": "India: major job portals (private sector)",
+  "bestFor": "Mid-level roles (HT Media group). Reviews are mixed.",
+  "reliability": "Medium",
+  "searchUrl": "https://www.shine.com/job-search/{q}-jobs",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Glassdoor India",
+  "domain": "glassdoor.co.in",
+  "url": "https://glassdoor.co.in",
+  "category": "India: major job portals (private sector)",
+  "bestFor": "Jobs plus company reviews, salaries and interview questions",
+  "reliability": "High",
+  "searchUrl": "https://www.glassdoor.co.in/Job/jobs.htm?sc.keyword={q}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "AmbitionBox",
+  "domain": "ambitionbox.com",
+  "url": "https://www.ambitionbox.com",
+  "category": "India: major job portals (private sector)",
+  "bestFor": "Salaries and company reviews (Naukri group); research before applying",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": "forbidden"
+ },
+ {
+  "name": "TimesJobs",
+  "domain": "timesjobs.com",
+  "url": "https://www.timesjobs.com",
+  "category": "India: major job portals (private sector)",
+  "bestFor": "General corporate roles (Times group)",
+  "reliability": "Medium",
+  "searchUrl": "https://www.timesjobs.com/candidate/job-search.html?txtKeywords={q}&txtLocation={l}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Internshala",
+  "domain": "internshala.com",
+  "url": "https://www.internshala.com",
+  "category": "India: freshers, internships and campus",
+  "bestFor": "Internships and fresher jobs; students",
+  "reliability": "High",
+  "searchUrl": "https://internshala.com/jobs/keywords-{q}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Unstop (formerly Dare2Compete)",
+  "domain": "unstop.com",
+  "url": "https://www.unstop.com",
+  "category": "India: freshers, internships and campus",
+  "bestFor": "Hiring challenges, competitions, campus drives",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Freshersworld",
+  "domain": "freshersworld.com",
+  "url": "https://www.freshersworld.com",
+  "category": "India: freshers, internships and campus",
+  "bestFor": "Entry-level and fresher hiring",
+  "reliability": "Medium",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Naukri Campus",
+  "domain": "naukri.com/campus",
+  "url": "https://naukri.com/campus",
+  "category": "India: freshers, internships and campus",
+  "bestFor": "Final-year students and recent graduates",
+  "reliability": "High",
+  "searchUrl": "https://www.naukri.com/{q}-jobs-in-{l}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Instahyre",
+  "domain": "instahyre.com",
+  "url": "https://www.instahyre.com",
+  "category": "India: tech, startups and senior roles",
+  "bestFor": "Software engineers with some experience; recruiters approach you",
+  "reliability": "High",
+  "searchUrl": "https://www.instahyre.com/search-jobs/?q={q}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Cutshort",
+  "domain": "cutshort.io",
+  "url": "https://www.cutshort.io",
+  "category": "India: tech, startups and senior roles",
+  "bestFor": "Startup and tech hiring",
+  "reliability": "Medium",
+  "searchUrl": "https://cutshort.io/jobs?q={q}",
+  "terms": null
+ },
+ {
+  "name": "Hirist",
+  "domain": "hirist.tech",
+  "url": "https://www.hirist.tech",
+  "category": "India: tech, startups and senior roles",
+  "bestFor": "IT and software roles",
+  "reliability": "Medium",
+  "searchUrl": "https://www.hirist.tech/search/{q}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "iimjobs",
+  "domain": "iimjobs.com",
+  "url": "https://www.iimjobs.com",
+  "category": "India: tech, startups and senior roles",
+  "bestFor": "Management and senior roles (Naukri group)",
+  "reliability": "High",
+  "searchUrl": "https://www.iimjobs.com/search/{q}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Wellfound (formerly AngelList Talent)",
+  "domain": "wellfound.com",
+  "url": "https://www.wellfound.com",
+  "category": "India: tech, startups and senior roles",
+  "bestFor": "Startups in India and worldwide, often with salary and equity shown",
+  "reliability": "High",
+  "searchUrl": "https://wellfound.com/jobs?query={q}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Hasjob",
+  "domain": "hasjob.co",
+  "url": "https://www.hasjob.co",
+  "category": "India: tech, startups and senior roles",
+  "bestFor": "Startup and tech roles posted directly by teams",
+  "reliability": "Medium",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Apna",
+  "domain": "apna.co",
+  "url": "https://www.apna.co",
+  "category": "India: blue-collar, local and frontline jobs",
+  "bestFor": "Blue-collar, entry-level and frontline roles in Tier-2/3 cities",
+  "reliability": "High",
+  "searchUrl": "https://apna.co/jobs?search={q}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "WorkIndia",
+  "domain": "workindia.in",
+  "url": "https://www.workindia.in",
+  "category": "India: blue-collar, local and frontline jobs",
+  "bestFor": "Local and field roles (delivery, sales, office staff)",
+  "reliability": "Medium",
+  "searchUrl": "https://www.workindia.in/jobs/",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Job Hai",
+  "domain": "jobhai.com",
+  "url": "https://www.jobhai.com",
+  "category": "India: blue-collar, local and frontline jobs",
+  "bestFor": "Local entry-level roles (Info Edge group)",
+  "reliability": "Medium",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "DevNetJobsIndia",
+  "domain": "devnetjobsindia.org",
+  "url": "https://www.devnetjobsindia.org",
+  "category": "India: social sector and development",
+  "bestFor": "NGO, CSR and development-sector jobs in India",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "IndiaBioscience jobs",
+  "domain": "indiabioscience.org/jobs",
+  "url": "https://indiabioscience.org/jobs",
+  "category": "India: social sector and development",
+  "bestFor": "Life-science research jobs, faculty and postdoc posts in India",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "National Career Service (Ministry of Labour & Employment)",
+  "domain": "ncs.gov.in",
+  "url": "https://ncs.gov.in",
+  "category": "India: government jobs (official sites) / National portals: start here",
+  "bestFor": "National portal listing central and state government vacancies plus private jobs",
+  "reliability": "Official",
+  "searchUrl": "https://www.ncs.gov.in/",
+  "terms": null
+ },
+ {
+  "name": "Employment News / Rozgar Samachar",
+  "domain": "employmentnews.gov.in",
+  "url": "https://employmentnews.gov.in",
+  "category": "India: government jobs (official sites) / National portals: start here",
+  "bestFor": "Weekly digest of government vacancies across India",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "National Portal of India, employment section",
+  "domain": "india.gov.in",
+  "url": "https://india.gov.in",
+  "category": "India: government jobs (official sites) / National portals: start here",
+  "bestFor": "Index of official recruitment portals; use it to confirm a body's real domain",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Union Public Service Commission (UPSC)",
+  "domain": "upsc.gov.in",
+  "url": "https://upsc.gov.in",
+  "category": "India: government jobs (official sites) / Central recruitment bodies",
+  "bestFor": "Civil Services (IAS, IPS, IFS), NDA, CDS, engineering, medical and other Group A/B posts",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Staff Selection Commission (SSC)",
+  "domain": "ssc.gov.in",
+  "url": "https://ssc.gov.in",
+  "category": "India: government jobs (official sites) / Central recruitment bodies",
+  "bestFor": "CGL, CHSL, MTS, GD Constable, JE, Stenographer. ssc.gov.in is the unified portal; the older ssc.nic.in also appears in sources.",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Institute of Banking Personnel Selection (IBPS)",
+  "domain": "ibps.in",
+  "url": "https://www.ibps.in",
+  "category": "India: government jobs (official sites) / Central recruitment bodies",
+  "bestFor": "PO, Clerk and SO in public sector banks; RRB Officer and Office Assistant",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Railway Recruitment Boards (RRB)",
+  "domain": "rrbapply.gov.in",
+  "url": "https://rrbapply.gov.in",
+  "category": "India: government jobs (official sites) / Central recruitment bodies",
+  "bestFor": "NTPC, Group D, ALP, JE and other railway posts",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "National Testing Agency",
+  "domain": "nta.ac.in",
+  "url": "https://nta.ac.in",
+  "category": "India: government jobs (official sites) / Central recruitment bodies",
+  "bestFor": "UGC-NET/JRF and CSIR-NET, which qualify candidates for lecturer and research-fellow posts",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "State Bank of India careers",
+  "domain": "sbi.co.in/web/careers",
+  "url": "https://sbi.co.in/web/careers",
+  "category": "India: government jobs (official sites) / Banks and financial regulators",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Reserve Bank of India",
+  "domain": "rbi.org.in",
+  "url": "https://rbi.org.in",
+  "category": "India: government jobs (official sites) / Banks and financial regulators",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "NABARD",
+  "domain": "nabard.org",
+  "url": "https://www.nabard.org",
+  "category": "India: government jobs (official sites) / Banks and financial regulators",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "SEBI",
+  "domain": "sebi.gov.in",
+  "url": "https://sebi.gov.in",
+  "category": "India: government jobs (official sites) / Banks and financial regulators",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "LIC",
+  "domain": "licindia.in",
+  "url": "https://www.licindia.in",
+  "category": "India: government jobs (official sites) / Banks and financial regulators",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Indian Army (officers, Agniveer)",
+  "domain": "joinindianarmy.nic.in",
+  "url": "https://joinindianarmy.nic.in",
+  "category": "India: government jobs (official sites) / Defence and central armed police",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Indian Navy",
+  "domain": "joinindiannavy.gov.in",
+  "url": "https://joinindiannavy.gov.in",
+  "category": "India: government jobs (official sites) / Defence and central armed police",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Indian Air Force Agniveer (Vayu)",
+  "domain": "agnipathvayu.cdac.in",
+  "url": "https://agnipathvayu.cdac.in",
+  "category": "India: government jobs (official sites) / Defence and central armed police",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Indian Air Force officers (AFCAT)",
+  "domain": "afcat.cdac.in",
+  "url": "https://afcat.cdac.in",
+  "category": "India: government jobs (official sites) / Defence and central armed police",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Indian Coast Guard",
+  "domain": "joinindiancoastguard.cdac.in",
+  "url": "https://joinindiancoastguard.cdac.in",
+  "category": "India: government jobs (official sites) / Defence and central armed police",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "ISRO",
+  "domain": "isro.gov.in/careers",
+  "url": "https://isro.gov.in/careers",
+  "category": "India: government jobs (official sites) / Science, research and public sector undertakings (PSUs)",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "DRDO (Recruitment and Assessment Centre)",
+  "domain": "drdo.gov.in",
+  "url": "https://drdo.gov.in",
+  "category": "India: government jobs (official sites) / Science, research and public sector undertakings (PSUs)",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "CSIR and its labs",
+  "domain": "csir.res.in",
+  "url": "https://csir.res.in",
+  "category": "India: government jobs (official sites) / Science, research and public sector undertakings (PSUs)",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "BARC",
+  "domain": "barc.gov.in",
+  "url": "https://barc.gov.in",
+  "category": "India: government jobs (official sites) / Science, research and public sector undertakings (PSUs)",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "IISc",
+  "domain": "iisc.ac.in/careers",
+  "url": "https://iisc.ac.in/careers",
+  "category": "India: government jobs (official sites) / Science, research and public sector undertakings (PSUs)",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "PSUs: BHEL, NTPC, ONGC, IOCL, SAIL, GAIL, POWERGRID, Coal India, HAL, BEL",
+  "domain": "bhel.com",
+  "url": "https://www.bhel.com",
+  "category": "India: government jobs (official sites) / Science, research and public sector undertakings (PSUs)",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Kendriya Vidyalaya Sangathan",
+  "domain": "kvsangathan.nic.in",
+  "url": "https://kvsangathan.nic.in",
+  "category": "India: government jobs (official sites) / Teaching, health, postal and other central bodies",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Navodaya Vidyalaya Samiti",
+  "domain": "navodaya.gov.in",
+  "url": "https://navodaya.gov.in",
+  "category": "India: government jobs (official sites) / Teaching, health, postal and other central bodies",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "AIIMS (each AIIMS recruits separately; common exams such as NORCET at aiimsexams.ac.in)",
+  "domain": "aiimsexams.ac.in",
+  "url": "https://aiimsexams.ac.in",
+  "category": "India: government jobs (official sites) / Teaching, health, postal and other central bodies",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "ESIC",
+  "domain": "esic.gov.in",
+  "url": "https://esic.gov.in",
+  "category": "India: government jobs (official sites) / Teaching, health, postal and other central bodies",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "India Post Gramin Dak Sevak",
+  "domain": "indiapostgdsonline.gov.in",
+  "url": "https://indiapostgdsonline.gov.in",
+  "category": "India: government jobs (official sites) / Teaching, health, postal and other central bodies",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "TNPSC (Tamil Nadu)",
+  "domain": "tnpsc.gov.in",
+  "url": "https://tnpsc.gov.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "TGPSC (formerly TSPSC) (Telangana)",
+  "domain": "tspsc.gov.in",
+  "url": "https://tspsc.gov.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "JPSC (Jharkhand)",
+  "domain": "jpsc.gov.in",
+  "url": "https://jpsc.gov.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "MPPSC (Madhya Pradesh)",
+  "domain": "mppsc.nic.in",
+  "url": "https://mppsc.nic.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "TPSC (Tripura)",
+  "domain": "tpsc.nic.in",
+  "url": "https://tpsc.nic.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "APPSC (Andhra Pradesh)",
+  "domain": "psc.ap.gov.in",
+  "url": "https://psc.ap.gov.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "UPPSC (Uttar Pradesh)",
+  "domain": "uppsc.up.nic.in",
+  "url": "https://uppsc.up.nic.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "MPSC (Maharashtra)",
+  "domain": "mpsc.gov.in",
+  "url": "https://mpsc.gov.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "WBPSC (West Bengal)",
+  "domain": "wbpsc.gov.in",
+  "url": "https://wbpsc.gov.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "BPSC (Bihar)",
+  "domain": "bpsc.bih.nic.in",
+  "url": "https://bpsc.bih.nic.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "RPSC (Rajasthan)",
+  "domain": "rpsc.rajasthan.gov.in",
+  "url": "https://rpsc.rajasthan.gov.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "KPSC (Karnataka)",
+  "domain": "kpsc.kar.nic.in",
+  "url": "https://kpsc.kar.nic.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Kerala PSC (Kerala)",
+  "domain": "keralapsc.gov.in",
+  "url": "https://keralapsc.gov.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "GPSC (Gujarat)",
+  "domain": "gpsc.gujarat.gov.in",
+  "url": "https://gpsc.gujarat.gov.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "OPSC (Odisha)",
+  "domain": "opsc.gov.in",
+  "url": "https://opsc.gov.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "PPSC (Punjab)",
+  "domain": "ppsc.gov.in",
+  "url": "https://ppsc.gov.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "HPSC (Haryana)",
+  "domain": "hpsc.gov.in",
+  "url": "https://hpsc.gov.in",
+  "category": "India: government jobs (official sites) / State Public Service Commissions",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "FreeJobAlert",
+  "domain": "freejobalert.com",
+  "url": "https://www.freejobalert.com",
+  "category": "India: government jobs (official sites) / Government-job aggregators (unofficial)",
+  "bestFor": "",
+  "reliability": "Leads only",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Sarkari Result",
+  "domain": "sarkariresult.com",
+  "url": "https://www.sarkariresult.com",
+  "category": "India: government jobs (official sites) / Government-job aggregators (unofficial)",
+  "bestFor": "",
+  "reliability": "Leads only",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "SarkariJobs",
+  "domain": "sarkarijobs.com",
+  "url": "https://www.sarkarijobs.com",
+  "category": "India: government jobs (official sites) / Government-job aggregators (unofficial)",
+  "bestFor": "",
+  "reliability": "Leads only",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Adda247 (defence, banking, SSC sections)",
+  "domain": "adda247.com",
+  "url": "https://www.adda247.com",
+  "category": "India: government jobs (official sites) / Government-job aggregators (unofficial)",
+  "bestFor": "",
+  "reliability": "Leads only",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Indeed",
+  "domain": "indeed.com",
+  "url": "https://www.indeed.com",
+  "category": "Worldwide: general job boards",
+  "bestFor": "Largest job search engine by volume; country sites",
+  "reliability": "High",
+  "searchUrl": "https://www.indeed.com/jobs?q={q}&l={l}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Glassdoor",
+  "domain": "glassdoor.com",
+  "url": "https://www.glassdoor.com",
+  "category": "Worldwide: general job boards",
+  "bestFor": "Jobs plus salaries, reviews and interview questions",
+  "reliability": "High",
+  "searchUrl": "https://www.glassdoor.com/Job/jobs.htm?sc.keyword={q}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "ZipRecruiter",
+  "domain": "ziprecruiter.com",
+  "url": "https://www.ziprecruiter.com",
+  "category": "Worldwide: general job boards",
+  "bestFor": "Mainly US; strong mobile app",
+  "reliability": "High",
+  "searchUrl": "https://www.ziprecruiter.com/jobs-search?search={q}&location={l}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Monster",
+  "domain": "monster.com",
+  "url": "https://www.monster.com",
+  "category": "Worldwide: general job boards",
+  "bestFor": "US and Europe; long-running",
+  "reliability": "High",
+  "searchUrl": "https://www.monster.com/jobs/search?q={q}&where={l}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "SimplyHired",
+  "domain": "simplyhired.com",
+  "url": "https://www.simplyhired.com",
+  "category": "Worldwide: general job boards",
+  "bestFor": "US aggregator (Indeed group)",
+  "reliability": "Medium",
+  "searchUrl": "https://www.simplyhired.com/search?q={q}&l={l}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "CareerBuilder",
+  "domain": "careerbuilder.com",
+  "url": "https://www.careerbuilder.com",
+  "category": "Worldwide: general job boards",
+  "bestFor": "US; long-running",
+  "reliability": "Medium",
+  "searchUrl": "https://www.careerbuilder.com/jobs?keywords={q}&location={l}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Jooble",
+  "domain": "jooble.org",
+  "url": "https://www.jooble.org",
+  "category": "Worldwide: general job boards",
+  "bestFor": "Aggregator in 60+ countries (Job Radar already uses its API)",
+  "reliability": "Medium",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Adzuna",
+  "domain": "adzuna.com",
+  "url": "https://www.adzuna.com",
+  "category": "Worldwide: general job boards",
+  "bestFor": "Aggregator with salary data (Job Radar already uses its API)",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Careerjet",
+  "domain": "careerjet.com",
+  "url": "https://www.careerjet.com",
+  "category": "Worldwide: general job boards",
+  "bestFor": "Aggregator in many countries",
+  "reliability": "Medium",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Talent.com",
+  "domain": "talent.com",
+  "url": "https://www.talent.com",
+  "category": "Worldwide: general job boards",
+  "bestFor": "Aggregator in many countries",
+  "reliability": "Medium",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "We Work Remotely",
+  "domain": "weworkremotely.com",
+  "url": "https://www.weworkremotely.com",
+  "category": "Worldwide: remote work",
+  "bestFor": "Largest remote-only board; paid employer listings, so low spam",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "FlexJobs",
+  "domain": "flexjobs.com",
+  "url": "https://www.flexjobs.com",
+  "category": "Worldwide: remote work",
+  "bestFor": "Every listing is hand-checked; job seekers pay a subscription",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Remotive",
+  "domain": "remotive.com",
+  "url": "https://www.remotive.com",
+  "category": "Worldwide: remote work",
+  "bestFor": "Remote tech and non-tech roles; free public API",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Working Nomads",
+  "domain": "workingnomads.com",
+  "url": "https://www.workingnomads.com",
+  "category": "Worldwide: remote work",
+  "bestFor": "Curated remote roles, mostly tech",
+  "reliability": "Medium",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Remote OK",
+  "domain": "remoteok.com",
+  "url": "https://www.remoteok.com",
+  "category": "Worldwide: remote work",
+  "bestFor": "Large remote board; free JSON feed",
+  "reliability": "Medium",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Himalayas",
+  "domain": "himalayas.app",
+  "url": "https://www.himalayas.app",
+  "category": "Worldwide: remote work",
+  "bestFor": "Remote jobs with company profiles and salary data",
+  "reliability": "Medium",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Built In",
+  "domain": "builtin.com",
+  "url": "https://www.builtin.com",
+  "category": "Worldwide: tech and startups",
+  "bestFor": "US tech hubs; tech company profiles",
+  "reliability": "High",
+  "searchUrl": "https://builtin.com/jobs?search={q}",
+  "terms": null
+ },
+ {
+  "name": "Dice",
+  "domain": "dice.com",
+  "url": "https://www.dice.com",
+  "category": "Worldwide: tech and startups",
+  "bestFor": "US tech, many contract and enterprise roles",
+  "reliability": "High",
+  "searchUrl": "https://www.dice.com/jobs?q={q}&location={l}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Y Combinator \"Work at a Startup\"",
+  "domain": "workatastartup.com",
+  "url": "https://www.workatastartup.com",
+  "category": "Worldwide: tech and startups",
+  "bestFor": "Jobs at YC-funded startups",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Hacker News \"Who is hiring?\"",
+  "domain": "news.ycombinator.com",
+  "url": "https://news.ycombinator.com",
+  "category": "Worldwide: tech and startups",
+  "bestFor": "Posts by the hiring teams themselves",
+  "reliability": "Medium",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Welcome to the Jungle (absorbed Otta)",
+  "domain": "welcometothejungle.com",
+  "url": "https://www.welcometothejungle.com",
+  "category": "Worldwide: tech and startups",
+  "bestFor": "Tech and startup jobs in Europe and the US",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Upwork",
+  "domain": "upwork.com",
+  "url": "https://www.upwork.com",
+  "category": "Freelance and contract work",
+  "bestFor": "Largest freelance marketplace; fee 0–15%, most contracts near 10%",
+  "reliability": "High",
+  "searchUrl": "https://www.upwork.com/nx/search/jobs/?q={q}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Fiverr",
+  "domain": "fiverr.com",
+  "url": "https://www.fiverr.com",
+  "category": "Freelance and contract work",
+  "bestFor": "Sell fixed service packages",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": "forbidden"
+ },
+ {
+  "name": "Freelancer.com",
+  "domain": "freelancer.com",
+  "url": "https://www.freelancer.com",
+  "category": "Freelance and contract work",
+  "bestFor": "Bid on projects",
+  "reliability": "Medium",
+  "searchUrl": "https://www.freelancer.com/jobs/?keyword={q}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Toptal",
+  "domain": "toptal.com",
+  "url": "https://www.toptal.com",
+  "category": "Freelance and contract work",
+  "bestFor": "Vetted network; fewer than 3% of applicants accepted (Toptal's figure)",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Contra",
+  "domain": "contra.com",
+  "url": "https://www.contra.com",
+  "category": "Freelance and contract work",
+  "bestFor": "0% commission for freelancers; smaller market",
+  "reliability": "Medium",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "PeoplePerHour",
+  "domain": "peopleperhour.com",
+  "url": "https://www.peopleperhour.com",
+  "category": "Freelance and contract work",
+  "bestFor": "UK-centred freelance marketplace",
+  "reliability": "Medium",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "USAJOBS (US federal civilian jobs, run by OPM) (United States)",
+  "domain": "usajobs.gov",
+  "url": "https://www.usajobs.gov",
+  "category": "Government job portals outside India",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": "https://www.usajobs.gov/Search/Results?k={q}&l={l}",
+  "terms": null
+ },
+ {
+  "name": "Civil Service Jobs (United Kingdom)",
+  "domain": "civilservicejobs.service.gov.uk",
+  "url": "https://civilservicejobs.service.gov.uk",
+  "category": "Government job portals outside India",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Find a job (DWP, all employers in Great Britain) (United Kingdom)",
+  "domain": "findajob.dwp.gov.uk",
+  "url": "https://findajob.dwp.gov.uk",
+  "category": "Government job portals outside India",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Job Bank (all employers) (Canada)",
+  "domain": "jobbank.gc.ca",
+  "url": "https://jobbank.gc.ca",
+  "category": "Government job portals outside India",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "GC Jobs (federal public service) (Canada)",
+  "domain": "canada.ca/en/services/jobs",
+  "url": "https://canada.ca/en/services/jobs",
+  "category": "Government job portals outside India",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Workforce Australia (all employers) (Australia)",
+  "domain": "workforceaustralia.gov.au",
+  "url": "https://workforceaustralia.gov.au",
+  "category": "Government job portals outside India",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "APSjobs (federal public service) (Australia)",
+  "domain": "apsjobs.gov.au",
+  "url": "https://apsjobs.gov.au",
+  "category": "Government job portals outside India",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "MyCareersFuture (Workforce Singapore; 80,000+ listings) (Singapore)",
+  "domain": "mycareersfuture.gov.sg",
+  "url": "https://mycareersfuture.gov.sg",
+  "category": "Government job portals outside India",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "EURES (EU/EEA public employment services) (European Union)",
+  "domain": "eures.europa.eu",
+  "url": "https://eures.europa.eu",
+  "category": "Government job portals outside India",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "EPSO (European Union institutions)",
+  "domain": "eu-careers.europa.eu",
+  "url": "https://eu-careers.europa.eu",
+  "category": "Government job portals outside India",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Federal Employment Agency job board (Jobbörse) (Germany)",
+  "domain": "arbeitsagentur.de",
+  "url": "https://www.arbeitsagentur.de",
+  "category": "Government job portals outside India",
+  "bestFor": "",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Bayt (Gulf / Middle East)",
+  "domain": "bayt.com",
+  "url": "https://www.bayt.com",
+  "category": "Major private job boards by country and region",
+  "bestFor": "Gulf / Middle East",
+  "reliability": "High",
+  "searchUrl": "https://www.bayt.com/en/international/jobs/{q}-jobs/",
+  "terms": "forbidden"
+ },
+ {
+  "name": "NaukriGulf (Gulf / Middle East)",
+  "domain": "naukrigulf.com",
+  "url": "https://www.naukrigulf.com",
+  "category": "Major private job boards by country and region",
+  "bestFor": "Gulf / Middle East",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "GulfTalent (Gulf / Middle East)",
+  "domain": "gulftalent.com",
+  "url": "https://www.gulftalent.com",
+  "category": "Major private job boards by country and region",
+  "bestFor": "Gulf / Middle East",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Reed (United Kingdom)",
+  "domain": "reed.co.uk",
+  "url": "https://reed.co.uk",
+  "category": "Major private job boards by country and region",
+  "bestFor": "United Kingdom",
+  "reliability": "High",
+  "searchUrl": "https://www.reed.co.uk/jobs/{q}-jobs",
+  "terms": "forbidden"
+ },
+ {
+  "name": "Totaljobs (United Kingdom)",
+  "domain": "totaljobs.com",
+  "url": "https://www.totaljobs.com",
+  "category": "Major private job boards by country and region",
+  "bestFor": "United Kingdom",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": "forbidden"
+ },
+ {
+  "name": "CV-Library (United Kingdom)",
+  "domain": "cv-library.co.uk",
+  "url": "https://cv-library.co.uk",
+  "category": "Major private job boards by country and region",
+  "bestFor": "United Kingdom",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "StepStone (Germany / DACH)",
+  "domain": "stepstone.de",
+  "url": "https://www.stepstone.de",
+  "category": "Major private job boards by country and region",
+  "bestFor": "Germany / DACH",
+  "reliability": "High",
+  "searchUrl": "https://www.stepstone.de/jobs/{q}",
+  "terms": "forbidden"
+ },
+ {
+  "name": "XING (Germany / DACH)",
+  "domain": "xing.com",
+  "url": "https://www.xing.com",
+  "category": "Major private job boards by country and region",
+  "bestFor": "Germany / DACH",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "SEEK (Australia / New Zealand)",
+  "domain": "seek.com.au",
+  "url": "https://seek.com.au",
+  "category": "Major private job boards by country and region",
+  "bestFor": "Australia / New Zealand",
+  "reliability": "High",
+  "searchUrl": "https://www.seek.com.au/{q}-jobs",
+  "terms": "forbidden"
+ },
+ {
+  "name": "JobStreet (Southeast Asia)",
+  "domain": "jobstreet.com",
+  "url": "https://www.jobstreet.com",
+  "category": "Major private job boards by country and region",
+  "bestFor": "Southeast Asia",
+  "reliability": "High",
+  "searchUrl": "https://www.jobstreet.com/{q}-jobs",
+  "terms": "forbidden"
+ },
+ {
+  "name": "UN Careers (UN Secretariat)",
+  "domain": "careers.un.org",
+  "url": "https://careers.un.org",
+  "category": "International organisations, UN and development sector",
+  "bestFor": "Every Secretariat opening; relaunched Nov 2023",
+  "reliability": "Official",
+  "searchUrl": "https://careers.un.org/jobopening?language=en&keyword={q}",
+  "terms": null
+ },
+ {
+  "name": "World Bank Group careers",
+  "domain": "worldbank.org/en/about/careers",
+  "url": "https://worldbank.org/en/about/careers",
+  "category": "International organisations, UN and development sector",
+  "bestFor": "All World Bank jobs are posted here; IFC also has its own page",
+  "reliability": "Official",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "ReliefWeb Jobs (run by UN OCHA)",
+  "domain": "reliefweb.int/jobs",
+  "url": "https://reliefweb.int/jobs",
+  "category": "International organisations, UN and development sector",
+  "bestFor": "Humanitarian and development roles",
+  "reliability": "Official",
+  "searchUrl": "https://reliefweb.int/jobs?search={q}",
+  "terms": null
+ },
+ {
+  "name": "UNjobnet",
+  "domain": "unjobnet.org",
+  "url": "https://www.unjobnet.org",
+  "category": "International organisations, UN and development sector",
+  "bestFor": "Aggregates UN and international organisation jobs; not run by the UN",
+  "reliability": "Medium",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Impactpool",
+  "domain": "impactpool.org",
+  "url": "https://www.impactpool.org",
+  "category": "International organisations, UN and development sector",
+  "bestFor": "Impact-sector and UN-system jobs",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Devex",
+  "domain": "devex.com/jobs",
+  "url": "https://devex.com/jobs",
+  "category": "International organisations, UN and development sector",
+  "bestFor": "International development jobs and hiring news",
+  "reliability": "High",
+  "searchUrl": "https://www.devex.com/jobs/search?query={q}",
+  "terms": null
+ },
+ {
+  "name": "Idealist",
+  "domain": "idealist.org",
+  "url": "https://www.idealist.org",
+  "category": "International organisations, UN and development sector",
+  "bestFor": "Non-profit jobs and volunteering",
+  "reliability": "High",
+  "searchUrl": "https://www.idealist.org/en/jobs?q={q}",
+  "terms": null
+ },
+ {
+  "name": "jobs.ac.uk",
+  "domain": "jobs.ac.uk",
+  "url": "https://jobs.ac.uk",
+  "category": "Academic and research positions",
+  "bestFor": "UK higher-education research, teaching and professional jobs (Oxford careers calls it the most comprehensive UK source)",
+  "reliability": "High",
+  "searchUrl": "https://www.jobs.ac.uk/search/?keywords={q}",
+  "terms": null
+ },
+ {
+  "name": "EURAXESS (European Commission)",
+  "domain": "euraxess.ec.europa.eu",
+  "url": "https://euraxess.ec.europa.eu",
+  "category": "Academic and research positions",
+  "bestFor": "Official EU research-jobs portal",
+  "reliability": "Official",
+  "searchUrl": "https://euraxess.ec.europa.eu/jobs/search?keywords={q}",
+  "terms": null
+ },
+ {
+  "name": "HigherEdJobs",
+  "domain": "higheredjobs.com",
+  "url": "https://www.higheredjobs.com",
+  "category": "Academic and research positions",
+  "bestFor": "Mainly North American universities",
+  "reliability": "High",
+  "searchUrl": "https://www.higheredjobs.com/search/advanced_action.cfm?Keyword={q}",
+  "terms": null
+ },
+ {
+  "name": "Academic Positions",
+  "domain": "academicpositions.com",
+  "url": "https://www.academicpositions.com",
+  "category": "Academic and research positions",
+  "bestFor": "Worldwide; strongest in Northern and Western Europe",
+  "reliability": "High",
+  "searchUrl": "https://academicpositions.com/find-jobs?search={q}",
+  "terms": null
+ },
+ {
+  "name": "Nature Careers",
+  "domain": "nature.com/naturecareers",
+  "url": "https://nature.com/naturecareers",
+  "category": "Academic and research positions",
+  "bestFor": "International research jobs, especially life and physical sciences",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Science Careers (AAAS)",
+  "domain": "jobs.sciencecareers.org",
+  "url": "https://jobs.sciencecareers.org",
+  "category": "Academic and research positions",
+  "bestFor": "Research and academic jobs",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Chronicle of Higher Education jobs",
+  "domain": "jobs.chronicle.com",
+  "url": "https://jobs.chronicle.com",
+  "category": "Academic and research positions",
+  "bestFor": "US faculty and administrative roles",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ },
+ {
+  "name": "Times Higher Education jobs",
+  "domain": "timeshighereducation.com/unijobs",
+  "url": "https://timeshighereducation.com/unijobs",
+  "category": "Academic and research positions",
+  "bestFor": "Worldwide university jobs",
+  "reliability": "High",
+  "searchUrl": null,
+  "terms": null
+ }
+]

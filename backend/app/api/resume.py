@@ -76,6 +76,8 @@ def save_profile_form(profile_id: int, form: ProfileForm, db: Session = Depends(
     if profile is None:
         raise HTTPException(status_code=404, detail=f"Profile {profile_id} not found")
     who = form_to_who_i_am(form)
+    # Keep the separate manual-entry form (saved through /api/profiles) when this form is saved.
+    who.manual_details = profile.get_who_i_am().manual_details
     profile.set_who_i_am(who)
     if form.personal_info.full_name and form.personal_info.full_name.strip():
         profile.name = form.personal_info.full_name.strip()

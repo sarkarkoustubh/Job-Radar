@@ -11,6 +11,13 @@ export interface JobFilters {
   onlyCompanyIds: number[]
   minMatch: number | null
   sort: SortOrder
+  /** Search every job site, not only the chosen companies. */
+  allSites: boolean
+  /** verified: only jobs confirmed on the organisation's own website. */
+  verification: 'all' | 'verified'
+  eligibility: 'eligible' | 'possible' | null
+  postedFrom: string | null
+  postedTo: string | null
 }
 
 export const DEFAULT_FILTERS: JobFilters = {
@@ -24,10 +31,17 @@ export const DEFAULT_FILTERS: JobFilters = {
   onlyCompanyIds: [],
   minMatch: null,
   sort: 'relevance',
+  allSites: true,
+  verification: 'verified',
+  eligibility: null,
+  postedFrom: null,
+  postedTo: null,
 }
 
 export function activeFilterCount(f: JobFilters): number {
   return (
+    (f.eligibility ? 1 : 0) +
+    (f.postedFrom || f.postedTo ? 1 : 0) +
     f.jobTypes.length +
     f.experience.length +
     f.industries.length +
@@ -117,8 +131,71 @@ export function FilterPanel({
   const industries = Object.entries(facets?.industries ?? {}).sort((a, b) => b[1] - a[1])
   const companies = facets?.companies ?? []
 
+  const v = facets?.verification ?? {}
+  const e = facets?.eligibility ?? {}
+  const confirmed = (v.official ?? 0) + (v.verified ?? 0)
+  const unconfirmed = (v.pending ?? 0) + (v.not_found ?? 0) + (v.unconfirmed ?? 0) + (v.error ?? 0)
+
   return (
     <div className="space-y-4">
+      <Group title="Official advertisement">
+        <Check
+          type="radio"
+          label="Confirmed on the official website"
+          count={confirmed}
+          checked={filters.verification === 'verified'}
+          onChange={() => set({ verification: 'verified' })}
+        />
+        <Check
+          type="radio"
+          label="All jobs, confirmed or not"
+          count={confirmed + unconfirmed}
+          checked={filters.verification === 'all'}
+          onChange={() => set({ verification: 'all' })}
+        />
+      </Group>
+
+      <Group title="Eligibility (from the advertisement)">
+        {(
+          [
+            [null, 'Any', undefined],
+            ['possible', 'Eligible or likely eligible', (e.eligible ?? 0) + (e.check ?? 0)],
+            ['eligible', 'Eligible by every stated rule', e.eligible ?? 0],
+          ] as const
+        ).map(([val, label, count]) => (
+          <Check
+            key={String(val)}
+            type="radio"
+            label={label}
+            count={count}
+            checked={filters.eligibility === val}
+            onChange={() => set({ eligibility: val })}
+          />
+        ))}
+        {!profileReady && <p className="text-xs text-slate-500">Fill in your profile to check eligibility.</p>}
+      </Group>
+
+      <Group title="Posted between">
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            type="date"
+            aria-label="Posted from"
+            className="input-field px-2 py-1 text-xs"
+            value={filters.postedFrom ?? ''}
+            max={filters.postedTo ?? undefined}
+            onChange={(ev) => set({ postedFrom: ev.target.value || null, postedWithinDays: null })}
+          />
+          <input
+            type="date"
+            aria-label="Posted to"
+            className="input-field px-2 py-1 text-xs"
+            value={filters.postedTo ?? ''}
+            min={filters.postedFrom ?? undefined}
+            onChange={(ev) => set({ postedTo: ev.target.value || null, postedWithinDays: null })}
+          />
+        </div>
+      </Group>
+
       {profileReady && (
         <Group title="Match with your profile">
           {[null, 40, 60, 75].map((v) => (
@@ -146,7 +223,7 @@ export function FilterPanel({
             label={label as string}
             count={v ? facets?.posted[String(v)] ?? 0 : undefined}
             checked={filters.postedWithinDays === v}
-            onChange={() => set({ postedWithinDays: v as number | null })}
+            onChange={() => set({ postedWithinDays: v as number | null, postedFrom: null, postedTo: null })}
           />
         ))}
       </Group>
@@ -182,6 +259,11 @@ export function FilterPanel({
       <Group title="Work setup and pay">
         <Check label="Remote jobs only" checked={filters.remoteOnly} onChange={() => set({ remoteOnly: !filters.remoteOnly })} />
         <Check label="Salary shown" checked={filters.salaryOnly} onChange={() => set({ salaryOnly: !filters.salaryOnly })} />
+        <Check
+          label="Search all job sites"
+          checked={filters.allSites}
+          onChange={() => set({ allSites: !filters.allSites })}
+        />
         {jobBoards && (
           <Check
             label="Include job boards"
@@ -225,7 +307,15 @@ export function FilterPanel({
         <button
           type="button"
           className="text-sm font-medium text-indigo-700 hover:underline"
-          onClick={() => onChange({ ...DEFAULT_FILTERS, sort: filters.sort, includeJobBoards: filters.includeJobBoards })}
+          onClick={() =>
+            onChange({
+              ...DEFAULT_FILTERS,
+              sort: filters.sort,
+              includeJobBoards: filters.includeJobBoards,
+              allSites: filters.allSites,
+              verification: filters.verification,
+            })
+          }
         >
           Clear all filters
         </button>

@@ -28,7 +28,7 @@ Read before larger changes: [docs/RESUME_PARSER.md](docs/RESUME_PARSER.md) (pars
 ## Commands (run from the repo root)
 
 ```powershell
-.venv\Scripts\python.exe -m pytest -q                         # 130 tests, offline (network blocked), ~6 s
+.venv\Scripts\python.exe -m pytest -q                         # 149 tests, offline (network blocked), ~15 s
 cd backend; ..\.venv\Scripts\python.exe -m tests.resume_eval  # per-field accuracy on 14 sample resumes
 $env:PYTHONPATH = "backend"; .venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 npm.cmd --prefix frontend run dev                             # :5173, proxies /api to :8000
@@ -55,11 +55,15 @@ backend/app/
                      text.py (HTML→text, dates, location matching) · detect.py (careers URL → platform) ·
                      connectors/ (ats.py: Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Amazon ·
                      page.py: any careers page via JSON-LD or Gemini · feeds.py: government/academic RSS feeds ·
-                     boards.py: Adzuna, Jooble, Google Jobs via SerpApi) ·
+                     boards.py: Adzuna, Jooble, Google Jobs via SerpApi · notices.py: official recruitment notice boards ·
+                     apis.py: Remotive, Arbeitnow, Remote OK, Himalayas, Jobicy, Working Nomads, UN, HN, USAJOBS) ·
                      skills.py (skill vocabulary) · matching.py (job features, match score) ·
                      insights.py (key points, strengths, gaps, resume tips; Gemini optional) ·
                      logos.py (company logos, cached in data/logos) ·
-                     service.py (refresh with caching, save, search + filters, job detail) · companies.json (directory)
+                     verify.py (finds and reads each job's official advertisement; background checker) ·
+                     eligibility.py (rules from the advertisement, checked against the profile) ·
+                     service.py (refresh with caching, save, search + filters, one entry per job, job detail) ·
+                     companies.json (directory) · sites.json (every site in JOB_RADAR_JOB_SOURCES.md)
   resume/            text.py (PDF/DOCX/TXT → text) · sections.py (headings) · personal.py · education.py ·
                      experience.py · lists.py (exams, certs, skills, languages, publications, ...) ·
                      rules.py (rule parser) · ai.py (Gemini reading) · merge.py (AI + rules, grounding) ·
@@ -68,7 +72,7 @@ backend/app/
   ai/provider.py     AI wrapper: Gemini first, then the NVIDIA fallback (ai/nvidia.py, NVIDIA_API_KEY);
                      returns None (rules take over) when neither is set up or both fail
   db/                database.py, models.py (Profile, Setting, Company, ProfileCompany, JobPosting, JobInsight, SavedSearch)
-backend/tests/       conftest.py (no keys, no network, temp SQLite) · test_resume_parser.py · test_jobs.py · test_matching.py · test_insights.py · test_phase4.py · test_ai_fallback.py ·
+backend/tests/       conftest.py (no keys, no network, temp SQLite) · test_resume_parser.py · test_jobs.py · test_matching.py · test_insights.py · test_phase4.py · test_ai_fallback.py · test_verify.py ·
                      resume_samples.py · resume_eval.py
 frontend/src/        App.tsx · api/client.ts · types/api.ts · pages/ (Welcome, ProfileFormPage, JobsPage) ·
                      components/Layout.tsx · components/form/fields.tsx · components/jobs/ (CompanyPicker, JobDetailPanel,

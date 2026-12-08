@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 class JobItem(BaseModel):
     """One job opening, in the same shape whatever site it came from."""
 
-    source: str  # platform: greenhouse, lever, ashby, smartrecruiters, workday, amazon, page, feed, adzuna, jooble, google
+    source: str  # platform (greenhouse, lever, ..., feed, notices, remotive, un, ...) or job board (adzuna, jooble, google)
     external_id: str  # unique within the source
     title: str
     company: str = ""
@@ -25,6 +25,7 @@ class JobItem(BaseModel):
     detail_ref: str | None = None  # where to fetch the full description from, when it is not in the list
     posted_at: str | None = None  # YYYY-MM-DD
     apply_by: str | None = None  # YYYY-MM-DD, the last date to apply (government posts usually give one)
+    apply_url: str | None = None  # where the job board says to apply (often the employer's own page)
 
 
 class SourceSpec(BaseModel):

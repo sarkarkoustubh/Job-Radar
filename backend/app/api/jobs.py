@@ -33,6 +33,7 @@ from app.jobs.service import (
     select_companies,
     selected_company_ids,
     serialize_company,
+    site_catalogue,
     unselect_company,
     job_detail,
 )
@@ -156,6 +157,11 @@ class SearchPayload(BaseModel):
     min_match: int | None = Field(default=None, alias="minMatch", ge=0, le=100)
     sort: Literal["relevance", "match", "newest"] = "relevance"
     alert_id: int | None = Field(default=None, alias="alertId")  # only the jobs new since the alert was last viewed
+    all_sites: bool = Field(default=False, alias="allSites")  # also every job site in the directory
+    posted_from: str | None = Field(default=None, alias="postedFrom", pattern=r"^\d{4}-\d{2}-\d{2}$")
+    posted_to: str | None = Field(default=None, alias="postedTo", pattern=r"^\d{4}-\d{2}-\d{2}$")
+    verification: Literal["all", "verified"] = "all"
+    eligibility: Literal["eligible", "possible"] | None = None
 
     model_config = {"populate_by_name": True}
 
@@ -168,7 +174,8 @@ def search_kwargs(payload: SearchPayload) -> dict[str, Any]:
         limit=payload.limit, offset=payload.offset, job_types=payload.job_types, experience=payload.experience,
         posted_within_days=payload.posted_within_days, salary_only=payload.salary_only,
         industries=payload.industries, only_company_ids=payload.only_company_ids, min_match=payload.min_match,
-        sort=payload.sort,
+        sort=payload.sort, all_sites=payload.all_sites, posted_from=payload.posted_from, posted_to=payload.posted_to,
+        verification=payload.verification, eligibility=payload.eligibility,
     )
 
 
@@ -176,6 +183,12 @@ def search_kwargs(payload: SearchPayload) -> dict[str, Any]:
 def jobs_meta() -> dict[str, Any]:
     """Whether keyword search across job boards is available on this server."""
     return {"jobBoards": bool(configured_boards())}
+
+
+@jobs_router.get("/sites")
+def job_sites(db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Every job website in the catalogue: read automatically (with its status), or opened as a search link."""
+    return site_catalogue(db)
 
 
 @jobs_router.post("/search")

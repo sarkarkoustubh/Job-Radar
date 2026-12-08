@@ -217,6 +217,38 @@ export interface JobSummary {
   jobType: 'full-time' | 'part-time' | 'internship' | 'contract' | null
   experienceRange: string | null
   match: JobMatch | null
+  /** official: read from the organisation's own site; verified: a third-party listing confirmed there. */
+  verifyStatus: VerifyStatus
+  verifyNote: string | null
+  /** The official advertisement (often a PDF) or the organisation's own job page. */
+  officialUrl: string | null
+  officialSite: string | null
+  applyUrl: string | null
+  eligibility: EligibilityResult | null
+  /** The same job on other sites (shown once). */
+  alsoOn: { source: string; url: string; id: number }[]
+}
+
+export type VerifyStatus = 'official' | 'verified' | 'unconfirmed' | 'pending' | 'not_found' | 'error' | 'not_a_job'
+export type EligibilityStatus = 'eligible' | 'check' | 'not_eligible' | 'unknown' | 'pending' | 'no_profile' | 'closed'
+
+export interface EligibilityCheck {
+  key: 'age' | 'qualification' | 'marks' | 'experience' | 'exams' | 'gender'
+  label: string
+  status: 'pass' | 'fail' | 'partial' | 'check'
+  required: string
+  yours: string
+  /** The advertisement's own words. */
+  quote: string | null
+}
+
+/** Eligibility worked out from the official advertisement. */
+export interface EligibilityResult {
+  status: EligibilityStatus
+  summary: string
+  post?: string | null
+  checks?: EligibilityCheck[]
+  posts?: { name: string | null; status: EligibilityStatus }[]
 }
 
 export interface JobMatch {
@@ -232,6 +264,8 @@ export interface JobMatch {
 
 export interface JobDetail extends JobSummary {
   description: string
+  /** Text read from the official advertisement. */
+  officialText?: string | null
   detailError?: string
   skillsAsked?: string[]
   niceToHave?: string[]
@@ -263,6 +297,8 @@ export interface JobFacets {
   companies: { id: number | null; name: string; count: number }[]
   industries: Record<string, number>
   posted: Record<string, number>
+  verification: Partial<Record<VerifyStatus, number>>
+  eligibility: Partial<Record<EligibilityStatus, number>>
 }
 
 export interface JobSearchRequest {
@@ -284,6 +320,38 @@ export interface JobSearchRequest {
   sort?: SortOrder
   /** Only the jobs that are new since this alert was last viewed. */
   alertId?: number | null
+  /** Also search every job site in the directory (not only the chosen companies). */
+  allSites?: boolean
+  postedFrom?: string | null
+  postedTo?: string | null
+  verification?: 'all' | 'verified'
+  eligibility?: 'eligible' | 'possible' | null
+}
+
+/** One website from the job-sources list (GET /api/jobs/sites). */
+export interface JobSite {
+  name: string
+  domain: string
+  url: string
+  category: string
+  bestFor: string
+  reliability: string
+  /** auto: read by Job Radar; link: opened on the site itself. */
+  mode: 'auto' | 'link'
+  companyIds?: number[]
+  status?: 'ok' | 'error' | 'new'
+  statusMessage?: string | null
+  jobCount?: number
+  lastFetchedAt?: string | null
+  /** For link sites: {q} = keywords, {l} = location. */
+  searchUrl?: string
+  reason?: string
+}
+
+export interface JobSitesResponse {
+  sites: JobSite[]
+  auto: number
+  links: number
 }
 
 /** A saved search: new jobs matching it are counted (GET /api/alerts). */
@@ -304,6 +372,8 @@ export interface JobSearchResponse {
   jobBoards: boolean
   facets: JobFacets
   profileReady: boolean
+  /** Jobs still being checked against their official advertisement. */
+  checking: { pending: number; queued: number }
 }
 
 export interface AddCustomCompanyResponse {

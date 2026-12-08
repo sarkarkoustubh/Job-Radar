@@ -6,6 +6,7 @@ import { postedLabel } from './format'
 import { CompanyLogo } from './CompanyLogo'
 import { MatchBreakdown } from './Match'
 import { FitAdvice, InsightsLoading, KeyPoints } from './Insights'
+import { OfficialSection } from './Official'
 
 interface Props {
   job: JobSummary | null
@@ -101,6 +102,7 @@ export function JobDetailPanel({ job, onClose }: Props) {
 
         <div className="flex-1 overflow-y-auto px-6 py-5">
           <div className="space-y-4">
+            <OfficialSection job={d} />
             {detail?.match && <MatchBreakdown match={detail.match} />}
             {insightsLoading && <InsightsLoading />}
             {insights && <FitAdvice insights={insights} />}
@@ -143,18 +145,32 @@ export function JobDetailPanel({ job, onClose }: Props) {
                   </>
                 )
               })()
+            ) : detail?.officialText ? (
+              <>
+                <h3 className="mb-2 text-sm font-semibold text-slate-900">Text of the official advertisement</h3>
+                <div className="max-h-96 overflow-y-auto whitespace-pre-line rounded-lg border border-slate-100 p-3 text-sm leading-relaxed text-slate-700">
+                  {detail.officialText}
+                </div>
+              </>
             ) : (
-              <div className="text-sm text-slate-500">The full description is on the company's site.</div>
+              <div className="text-sm text-slate-500">The full description is on the organisation's site.</div>
             )}
           </div>
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-6 py-4">
-          <span className="text-xs text-slate-500">From {d.source}</span>
-          <a href={d.url} target="_blank" rel="noopener noreferrer" className="btn-accent">
-            View and apply
-            <ExternalLink className="h-4 w-4" />
-          </a>
+          <span className="text-xs text-slate-500">Found on {d.source}</span>
+          <div className="flex gap-2">
+            {d.officialUrl && d.officialUrl !== d.url && (
+              <a href={d.url} target="_blank" rel="noopener noreferrer" className="btn-secondary">
+                Listing
+              </a>
+            )}
+            <a href={d.officialUrl ?? d.url} target="_blank" rel="noopener noreferrer" className="btn-accent">
+              {d.officialUrl ? 'Official advertisement' : 'View and apply'}
+              <ExternalLink className="h-4 w-4" />
+            </a>
+          </div>
         </div>
       </aside>
     </div>

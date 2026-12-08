@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import ssl
 import time
 from typing import Any
 from urllib.parse import urlparse
@@ -16,7 +17,14 @@ TIMEOUT = httpx.Timeout(25.0, connect=10.0)
 
 
 class FetchError(Exception):
-    """A job source could not be read. The message is safe to show to the user."""
+    """A job source could not be read. The message is safe to show to the user.
+
+    ``temporary`` is True when trying again later may work (no answer, a timeout, a busy or failing
+    server); False when the site answered with a refusal or a missing page."""
+
+    def __init__(self, message: str = "", *, temporary: bool = False) -> None:
+        super().__init__(message)
+        self.temporary = temporary
 
 
 def make_client(transport: httpx.BaseTransport | None = None) -> httpx.Client:
@@ -51,7 +59,37 @@ def request(client: httpx.Client, method: str, url: str, *, retries: int = 2, **
                 return resp
         if attempt < retries:
             time.sleep(min(2.0 * 2**attempt, 8.0))
-    raise FetchError(last or "The site could not be reached.")
+    raise FetchError(last or "The site could not be reached.", temporary=True)
+
+
+def _lenient_ssl_context() -> ssl.SSLContext:
+    """TLS settings for older government sites: an incomplete certificate chain or legacy renegotiation.
+
+    Used only to *read* public notices after the normal, strict connection failed; nothing is sent.
+    """
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    ctx.options |= getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4)
+    try:
+        ctx.set_ciphers("DEFAULT@SECLEVEL=1")
+    except ssl.SSLError:
+        pass
+    return ctx
+
+
+def get_public_document(client: httpx.Client, url: str, *, retries: int = 1) -> tuple[httpx.Response, bool]:
+    """GET a public page or PDF. Returns (response, strict) where ``strict`` is False when the site's
+    security certificate could not be checked (many government sites serve an incomplete chain)."""
+    try:
+        return request(client, "GET", url, retries=retries), True
+    except FetchError as exc:
+        if "connect" not in str(exc).lower():
+            raise
+    # the strict connection failed: try once more without checking the certificate (read-only)
+    with httpx.Client(timeout=TIMEOUT, follow_redirects=True, verify=_lenient_ssl_context(),
+                      headers={"User-Agent": USER_AGENT}) as lenient:
+        return request(lenient, "GET", url, retries=0), False
 
 
 def get_json(client: httpx.Client, url: str, **kwargs: Any) -> Any:

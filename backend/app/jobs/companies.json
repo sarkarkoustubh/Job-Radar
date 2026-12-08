@@ -790,5 +790,310 @@
   "careers_url": "https://job-boards.greenhouse.io/zscaler",
   "industry": "Cloud & Security",
   "hq": "USA"
+ },
+ {
+  "name": "DRDO Recruitment & Assessment Centre (official)",
+  "domain": "rac.gov.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://rac.gov.in/index.php?lang=en&id=0"
+  },
+  "careers_url": "https://rac.gov.in/index.php?lang=en&id=0",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "State Bank of India careers (official)",
+  "domain": "sbi.bank.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://sbi.bank.in/web/careers/current-openings"
+  },
+  "careers_url": "https://sbi.bank.in/web/careers/current-openings",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "LIC of India careers (official)",
+  "domain": "licindia.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://licindia.in/careers"
+  },
+  "careers_url": "https://licindia.in/careers",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "POWERGRID job opportunities (official)",
+  "domain": "powergrid.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://www.powergrid.in/job-opportunities"
+  },
+  "careers_url": "https://www.powergrid.in/job-opportunities",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "Coal India careers (official)",
+  "domain": "coalindia.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://www.coalindia.in/career-cil/jobs-coal-india/"
+  },
+  "careers_url": "https://www.coalindia.in/career-cil/jobs-coal-india/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "BARC recruitment (official)",
+  "domain": "barc.gov.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://www.barc.gov.in/careers/recruitment.html"
+  },
+  "careers_url": "https://www.barc.gov.in/careers/recruitment.html",
+  "industry": "Academic & research",
+  "hq": "India"
+ },
+ {
+  "name": "ESIC recruitments (official)",
+  "domain": "esic.gov.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://esic.gov.in/recruitments"
+  },
+  "careers_url": "https://esic.gov.in/recruitments",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "National Testing Agency notices (official)",
+  "domain": "nta.ac.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://nta.ac.in/"
+  },
+  "careers_url": "https://nta.ac.in/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "Jharkhand PSC (official)",
+  "domain": "jpsc.gov.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://www.jpsc.gov.in/"
+  },
+  "careers_url": "https://www.jpsc.gov.in/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "Rajasthan PSC advertisements (official)",
+  "domain": "rpsc.rajasthan.gov.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://rpsc.rajasthan.gov.in/viewcommon?Slice=RA"
+  },
+  "careers_url": "https://rpsc.rajasthan.gov.in/viewcommon?Slice=RA",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "Tripura PSC advertisements (official)",
+  "domain": "tpsc.tripura.gov.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://tpsc.tripura.gov.in/advertisement"
+  },
+  "careers_url": "https://tpsc.tripura.gov.in/advertisement",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "Uttar Pradesh PSC (official)",
+  "domain": "uppsc.up.nic.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://uppsc.up.nic.in/"
+  },
+  "careers_url": "https://uppsc.up.nic.in/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "Madhya Pradesh PSC (official)",
+  "domain": "mppsc.mp.gov.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://mppsc.mp.gov.in/"
+  },
+  "careers_url": "https://mppsc.mp.gov.in/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "Punjab PSC (official)",
+  "domain": "ppsc.gov.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://ppsc.gov.in/"
+  },
+  "careers_url": "https://ppsc.gov.in/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "Bharat Electronics (BEL) job notifications (official)",
+  "domain": "bel-india.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://bel-india.in/job-notifications/"
+  },
+  "careers_url": "https://bel-india.in/job-notifications/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "AIIMS New Delhi recruitment (official)",
+  "domain": "aiims.edu",
+  "platform": "notices",
+  "params": {
+   "url": "https://www.aiims.edu/index.php/en/notices/recruitment/aiims-recruitment"
+  },
+  "careers_url": "https://www.aiims.edu/index.php/en/notices/recruitment/aiims-recruitment",
+  "industry": "Academic & research",
+  "hq": "India"
+ },
+ {
+  "name": "ONGC recruitment notices (official)",
+  "domain": "ongcindia.com",
+  "platform": "notices",
+  "params": {
+   "url": "https://www.ongcindia.com/web/eng/career/recruitment-notice"
+  },
+  "careers_url": "https://www.ongcindia.com/web/eng/career/recruitment-notice",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "IBPS (official)",
+  "domain": "ibps.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://www.ibps.in/"
+  },
+  "careers_url": "https://www.ibps.in/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "UN Careers (official)",
+  "domain": "careers.un.org",
+  "platform": "un",
+  "params": {},
+  "careers_url": "https://careers.un.org",
+  "industry": "International organisations",
+  "hq": "Worldwide"
+ },
+ {
+  "name": "USAJOBS (official, needs free key)",
+  "domain": "usajobs.gov",
+  "platform": "usajobs",
+  "params": {},
+  "careers_url": "https://www.usajobs.gov",
+  "industry": "Government jobs",
+  "hq": "USA"
+ },
+ {
+  "name": "Remotive (remote jobs)",
+  "domain": "remotive.com",
+  "platform": "remotive",
+  "params": {},
+  "careers_url": "https://remotive.com",
+  "industry": "Remote jobs",
+  "hq": "Worldwide"
+ },
+ {
+  "name": "Remote OK (remote jobs)",
+  "domain": "remoteok.com",
+  "platform": "remoteok",
+  "params": {},
+  "careers_url": "https://remoteok.com",
+  "industry": "Remote jobs",
+  "hq": "Worldwide"
+ },
+ {
+  "name": "Himalayas (remote jobs)",
+  "domain": "himalayas.app",
+  "platform": "himalayas",
+  "params": {},
+  "careers_url": "https://himalayas.app/jobs",
+  "industry": "Remote jobs",
+  "hq": "Worldwide"
+ },
+ {
+  "name": "Jobicy (remote jobs)",
+  "domain": "jobicy.com",
+  "platform": "jobicy",
+  "params": {},
+  "careers_url": "https://jobicy.com",
+  "industry": "Remote jobs",
+  "hq": "Worldwide"
+ },
+ {
+  "name": "Working Nomads (remote jobs)",
+  "domain": "workingnomads.com",
+  "platform": "workingnomads",
+  "params": {},
+  "careers_url": "https://www.workingnomads.com/jobs",
+  "industry": "Remote jobs",
+  "hq": "Worldwide"
+ },
+ {
+  "name": "Arbeitnow (Germany & Europe)",
+  "domain": "arbeitnow.com",
+  "platform": "arbeitnow",
+  "params": {},
+  "careers_url": "https://www.arbeitnow.com",
+  "industry": "Tech & startups",
+  "hq": "Germany"
+ },
+ {
+  "name": "Hacker News: Who is hiring?",
+  "domain": "news.ycombinator.com",
+  "platform": "hn",
+  "params": {},
+  "careers_url": "https://news.ycombinator.com/submitted?id=whoishiring",
+  "industry": "Tech & startups",
+  "hq": "Worldwide"
+ },
+ {
+  "name": "We Work Remotely (remote jobs)",
+  "domain": "weworkremotely.com",
+  "platform": "feed",
+  "params": {
+   "url": "https://weworkremotely.com/remote-jobs.rss",
+   "department": "Remote",
+   "location": "Remote"
+  },
+  "careers_url": "https://weworkremotely.com",
+  "industry": "Remote jobs",
+  "hq": "Worldwide"
+ },
+ {
+  "name": "Science Careers (AAAS)",
+  "domain": "sciencecareers.org",
+  "platform": "feed",
+  "params": {
+   "url": "https://jobs.sciencecareers.org/jobsrss/",
+   "department": "Academic & research",
+   "location": ""
+  },
+  "careers_url": "https://jobs.sciencecareers.org",
+  "industry": "Academic & research",
+  "hq": "Worldwide"
  }
 ]

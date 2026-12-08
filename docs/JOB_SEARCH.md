@@ -81,9 +81,80 @@ profile: strengths, gaps with a suggestion each, resume tips and keywords. `jobs
   a notification when the number grows and the tab is in the background (if the user allowed it).
   Opening an alert shows only its new jobs; "Mark all as seen" resets the count.
 
+## All job sites, official verification, eligibility, one entry per job
+
+The sites come from [JOB_RADAR_JOB_SOURCES.md](../JOB_RADAR_JOB_SOURCES.md). `jobs/sites.json` is that list in
+data form (136 sites; regenerate it when the list changes). `GET /api/jobs/sites` serves it, marking each site:
+
+- **auto**: read by Job Radar. The site has a directory entry: a feed, an official notice board, or a public API.
+- **link**: opened on the site itself, through a search link that carries the keywords. This covers sites
+  whose terms forbid automated reading (Naukri, LinkedIn, Indeed, Glassdoor, foundit, Monster...) and sites
+  with no public job feed or that work only in a browser (UPSC, SSC, RBI, RRB...).
+
+Sources read automatically (directory entries; `SITE_PLATFORMS` in `connectors/__init__.py`):
+
+- **Official notice boards** (`connectors/notices.py`, platform `notices`): the recruitment page of DRDO RAC,
+  SBI, LIC, POWERGRID, Coal India, BARC, ESIC, NTA, BEL, AIIMS, ONGC, IBPS and the JPSC, RPSC, TPSC, UPPSC,
+  MPPSC and PPSC commissions. Each link to a vacancy notice becomes a job. Menus, results, corrigenda, forms,
+  closed notices and notices older than last year are skipped.
+- **Free job APIs** (`connectors/apis.py`): Remotive, Arbeitnow, Remote OK, Himalayas, Jobicy, Working
+  Nomads, UN Careers (RSS), Hacker News "Who is hiring", and USAJOBS when `USAJOBS_API_KEY` is set.
+- **Feeds**: FreeJobAlert, SarkariResult, We Work Remotely, Science Careers, and the feeds already present.
+
+"Search all job sites" (`allSites`, on by default in the UI) adds every one of them to the chosen companies.
+
+**Verification** (`jobs/verify.py`). Each job gets a `verify_status`:
+
+- `official`: the job came from the organisation's own site (ATS, careers page, notice board, UN, USAJOBS).
+  For notice boards the advertisement itself (usually a PDF) is opened and read.
+- `verified`: a third-party listing was followed to the organisation's site. The listing page's links
+  are ranked; signs of the real advertisement are notification or "official website" wording, a PDF, a
+  government or academic host, a hiring-platform host, and the organisation's name in the host. Social
+  networks and other job sites are never accepted. The best links are opened (an official page may lead
+  on to its advertisement PDF) until one names the job: most of its title words, or the organisation and
+  some of them.
+- `not_found` / `unconfirmed`: the official site was read but did not name the job, the listing gave no
+  official link, or the site refused automated access. These are hidden by default and re-checked after 3 days.
+- `error`: a site did not answer (timeout, no connection, busy or 5xx). Tried again after 20 minutes. A
+  notice-board job in this state still shows as `official` (only its advertisement is not read yet).
+- `not_a_job`: the "notice" was not a job advertisement. These are always hidden.
+
+The official text is stored (`official_text`), and the official last date replaces the third-party one.
+The checks run in 10 background threads (`start_verifier` in the lifespan, never under pytest). They follow
+robots.txt and wait 1 second between requests to the same host. A host that does not answer is left alone
+for 15 minutes, and one that refuses automated access (401/403) for 6 hours; a missing page (404) affects
+only that page. Every 10 minutes a sweep queues jobs that are due a check. Jobs in the user's current
+search are checked first. While jobs are pending, the UI polls the
+search, so confirmed jobs appear as they are found.
+
+**Eligibility** (`jobs/eligibility.py`) comes from the official text only.
+
+- Rules read these from the advertisement:
+  - the age limit, with its "as on" date and the OBC/SC/ST/PwBD relaxations
+  - the qualification: the degree named first is the main requirement, and a lower degree named later
+    only gives "check"
+  - professional degrees, disciplines, minimum marks, experience ("desirable" is ignored), exams
+    (NET/GATE...), gender-only posts, and the last date
+- When an AI provider is configured and the rules missed the age or the qualification, the AI also reads
+  the advertisement post by post. Each value must come with a quote found in the text, or it is dropped.
+- `evaluate()` compares the rules with the profile (dob, category, PwBD, degrees, subjects, marks, exams,
+  experience, gender). The verdict is eligible / check / not_eligible / closed / unknown, with one line per
+  rule giving the advertisement's own words. Category, PwBD and ex-serviceman come only from what the user
+  entered.
+
+**One entry per job.** Search groups copies that lead to the same official advertisement (the same
+PDF or document), or that share the organisation and title core. It keeps the most trustworthy copy
+(official > verified > others) and lists the rest under `alsoOn`.
+
 ## Limits (honest)
 
-- **LinkedIn, Naukri, Indeed** have no public API and forbid scraping; they are not used.
+- **LinkedIn, Naukri, Indeed** have no public API and forbid scraping; they are search links only.
+- Some employers' pages need a browser (Workable, some Ashby pages, Coast Guard, UPSC's application site),
+  so their jobs stay "not confirmed". **Remote OK** hides the employer's link from automated readers, so its
+  jobs stay "not confirmed" too (shown under "All jobs").
+- Eligibility is read from free text by rules (and optionally AI); an unusual advertisement can be misread.
+  Every check shows the advertisement's words, and the UI asks the user to read the advertisement before
+  applying.
 - **robots.txt is respected** for pages read directly. Some sites (Google careers, Zomato) disallow
   automated reading, so they cannot be added as careers pages.
 - **JavaScript-only careers sites** (Microsoft, Deloitte, Flipkart, Swiggy at the time of writing) have no

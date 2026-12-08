@@ -27,6 +27,11 @@ import { postedLabel } from '../components/jobs/format'
 import { CompanyLogo } from '../components/jobs/CompanyLogo'
 import { MatchRing } from '../components/jobs/Match'
 import { activeFilterCount, DEFAULT_FILTERS, FilterPanel, type JobFilters } from '../components/jobs/Filters'
+import { EligibilityPill, VerifyBadge } from '../components/jobs/Official'
+import { AllSitesPanel } from '../components/jobs/AllSites'
+
+const POLL_MS = 8000
+const MAX_POLLS = 45 // about six minutes of checking official websites in the background
 
 const PAGE_SIZE = 30
 const SUGGESTED = ['Amazon', 'Accenture', 'Groww', 'CRED', 'Freshworks', 'Paytm', 'Meesho', 'Sarvam AI']
@@ -78,6 +83,8 @@ export function JobsPage() {
   const [alertNote, setAlertNote] = useState<string | null>(null)
   const sortTouched = useRef(false)
   const searchId = useRef(0)
+  const polls = useRef(0)
+  const [sitesKey, setSitesKey] = useState(0)
 
   const request = useCallback(
     (f: JobFilters, extra: SearchOpts = {}): JobSearchRequest => ({
@@ -94,6 +101,11 @@ export function JobsPage() {
       onlyCompanyIds: f.onlyCompanyIds,
       minMatch: f.minMatch,
       sort: f.sort,
+      allSites: f.allSites,
+      verification: f.verification,
+      eligibility: f.eligibility,
+      postedFrom: f.postedFrom,
+      postedTo: f.postedTo,
       limit: PAGE_SIZE,
       offset: extra.offset ?? 0,
       refresh: extra.refresh,
@@ -104,6 +116,7 @@ export function JobsPage() {
   const runSearch = useCallback(
     async (f: JobFilters = filters, opts: SearchOpts = {}) => {
       const id = ++searchId.current
+      polls.current = 0
       setSearching(true)
       setError(null)
       try {
@@ -118,6 +131,7 @@ export function JobsPage() {
           setResult(await api.searchJobs(request(next, { ...opts, refresh: false })))
         }
         setCompanies(await api.selectedCompanies())
+        setSitesKey((k) => k + 1)
       } catch (e) {
         if (id === searchId.current) setError(e instanceof ApiError ? e.detail : 'The search failed. Please try again.')
       } finally {
@@ -133,7 +147,7 @@ export function JobsPage() {
       .selectedCompanies()
       .then((list) => {
         setCompanies(list)
-        if (list.length) runSearch()
+        runSearch() // every job site is searched by default, so there is always something to show
       })
       .catch(() => setCompanies([]))
     api
@@ -146,6 +160,27 @@ export function JobsPage() {
     api.listAlerts().then(setAlerts).catch(() => setAlerts([]))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // jobs found on third-party sites are checked on the official website in the background: refresh the
+  // list quietly while that is going on, so confirmed jobs appear as they are found
+  useEffect(() => {
+    if (!result || result.checking.pending === 0 || searching || loadingMore || polls.current >= MAX_POLLS) return
+    const id = searchId.current
+    const t = window.setTimeout(async () => {
+      polls.current += 1
+      try {
+        const res = await api.searchJobs({
+          ...request(filters, { offset: 0 }),
+          limit: Math.max(PAGE_SIZE, result.jobs.length),
+          refresh: false,
+        })
+        if (id === searchId.current) setResult(res)
+      } catch {
+        /* the next poll tries again */
+      }
+    }, POLL_MS)
+    return () => window.clearTimeout(t)
+  }, [result, searching, loadingMore, filters, request])
 
   function changeFilters(f: JobFilters) {
     if (f.sort !== filters.sort) sortTouched.current = true
@@ -170,7 +205,7 @@ export function JobsPage() {
     await api.removeCompany(id).catch(() => null)
     const list = companies?.filter((c) => c.id !== id) ?? []
     setCompanies(list)
-    if (list.length) runSearch()
+    if (list.length || filters.allSites) runSearch()
     else setResult(null)
   }
 
@@ -226,15 +261,18 @@ export function JobsPage() {
   }
 
   const failed = result?.sources.filter((s) => !s.ok) ?? []
-  const hasCompanies = Boolean(companies?.length)
+  // every job site is searched unless the user turned that off: then only the chosen companies are
+  const hasCompanies = Boolean(companies?.length) || filters.allSites
   const nFilters = activeFilterCount(filters)
+  const pending = result?.checking.pending ?? 0
 
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Find jobs</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Current openings from the companies you choose, ranked by how well they match your profile.
+          Current openings from every job site and the companies you choose. Each job is checked against its official
+          advertisement on the hiring organisation's own website, shown once, and checked against your profile.
         </p>
       </div>
 
@@ -402,8 +440,21 @@ export function JobsPage() {
       {hasCompanies && searching && !result && (
         <div className="card flex items-center justify-center gap-2 p-10 text-sm text-slate-600">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Gathering jobs from {companies?.length} {companies?.length === 1 ? 'company' : 'companies'}… the first search can
-          take a little while.
+          {filters.allSites
+            ? 'Gathering jobs from every job site and official notice board… the first search can take a minute.'
+            : `Gathering jobs from ${companies?.length} ${companies?.length === 1 ? 'company' : 'companies'}… the first search can take a little while.`}
+        </div>
+      )}
+
+      {hasCompanies && <AllSitesPanel keywords={keywords} location={location} refreshKey={sitesKey} />}
+
+      {result && pending > 0 && (
+        <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600" />
+          <span className="flex-1">
+            Checking {pending} more {pending === 1 ? 'job' : 'jobs'} on the hiring organisations' own websites. Confirmed jobs
+            appear here as they are found.
+          </span>
         </div>
       )}
 
@@ -492,7 +543,9 @@ export function JobsPage() {
               <div className="card p-8 text-center text-sm text-slate-600">
                 {activeAlert
                   ? 'No new jobs for this alert yet. We check again every hour while Job Radar is open.'
-                  : 'No jobs match this search. Try fewer keywords or filters, another location, or add more companies.'}
+                  : pending > 0 && filters.verification === 'verified'
+                    ? 'No confirmed jobs yet. The jobs found are still being checked on the official websites.'
+                    : 'No jobs match this search. Try fewer keywords or filters, another location, or add more companies.'}
               </div>
             ) : (
               <ul className="space-y-2.5">
@@ -541,7 +594,10 @@ function JobCard({ job, onOpen }: { job: JobSummary; onOpen: () => void }) {
       <div className="flex items-start gap-3">
         <CompanyLogo name={job.company} logoUrl={job.logoUrl} size="md" />
         <div className="min-w-0 flex-1">
-          <h3 className="text-[15px] font-semibold leading-snug text-slate-900 group-hover:text-indigo-700">{job.title}</h3>
+          <div className="flex flex-wrap items-start gap-2">
+            <h3 className="flex-1 text-[15px] font-semibold leading-snug text-slate-900 group-hover:text-indigo-700">{job.title}</h3>
+            <EligibilityPill result={job.eligibility} />
+          </div>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-slate-600">
             <span className="font-medium text-slate-700">{job.company}</span>
             {job.location && (
@@ -556,6 +612,12 @@ function JobCard({ job, onOpen }: { job: JobSummary; onOpen: () => void }) {
               </span>
             )}
           </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <VerifyBadge job={job} />
+            {job.eligibility && job.eligibility.status !== 'pending' && job.eligibility.summary && (
+              <span className="line-clamp-1 text-xs text-slate-500">{job.eligibility.summary}</span>
+            )}
+          </div>
 
           {m && (m.matchedSkills.length > 0 || m.missingSkills.length > 0) ? (
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -590,7 +652,10 @@ function JobCard({ job, onOpen }: { job: JobSummary; onOpen: () => void }) {
                   </span>
                 )
               })()}
-            <span className="ml-auto text-slate-400">{job.source}</span>
+            <span className="ml-auto text-slate-400">
+              {job.source}
+              {job.alsoOn.length > 0 && ` · also on ${job.alsoOn.length} other ${job.alsoOn.length === 1 ? 'site' : 'sites'}`}
+            </span>
           </p>
         </div>
         {m && <MatchRing match={m} />}

@@ -35,6 +35,10 @@ async def lifespan(_app: FastAPI):
     stop = threading.Event()
     if "pytest" not in sys.modules:  # re-run saved searches (job alerts) every hour while the app is open
         start_alert_checker(stop)
+        # check each job against the official advertisement on the organisation's own website
+        from app.jobs.verify import start_verifier
+
+        start_verifier()
     yield
     stop.set()
 

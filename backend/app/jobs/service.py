@@ -17,13 +17,17 @@ from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Company, JobInsight, JobPosting, Profile, ProfileCompany, utcnow
-from app.jobs.connectors import COMPANY_FETCHERS, FEED_PLATFORMS, FULL_LIST_PLATFORMS, PLATFORM_LABELS, fetch_detail
+from app.jobs.connectors import (COMPANY_FETCHERS, FEED_PLATFORMS, FULL_LIST_PLATFORMS, OFFICIAL_PLATFORMS,
+                                 PLATFORM_LABELS, SITE_PLATFORMS, fetch_detail)
+from app.jobs.connectors.apis import usajobs_configured
 from app.jobs.connectors.boards import BOARD_FETCHERS, BOARD_NAMES, configured_boards
 from app.jobs.http import FetchError, make_client
+from app.jobs.eligibility import CRITERIA_VERSION, Applicant, applicant_from_profile, evaluate, rule_criteria
 from app.jobs.insights import ai_available, build_insights, cache_key
 from app.jobs.matching import FEATURES_VERSION, Candidate, candidate_from_profile, experience_bucket, job_features, match
 from app.jobs.models import FetchResult, JobItem, Query, SourceSpec
 from app.jobs.text import location_matches
+from app.jobs.verify import apply_result, enqueue, needs_check, queue_size, ref_of, tokens, verify_job
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +36,7 @@ TTL_FULL = timedelta(hours=6)  # whole job lists (Greenhouse, Lever, Ashby, care
 TTL_QUERY = timedelta(hours=2)  # keyword searches on large boards
 STALE_AFTER = timedelta(days=21)  # searched-board jobs not seen again for this long are dropped
 RETRY_AFTER_ERROR = timedelta(minutes=15)  # a site that failed (often rate limits) is left alone this long
-MAX_WORKERS = 6
+MAX_WORKERS = 12
 
 _board_cache: dict[str, datetime] = {}
 
@@ -164,7 +168,7 @@ def _run_board_fetch(board: str, query: Query) -> FetchResult:
 
 
 _FIELDS = ("title", "location", "is_remote", "employment_type", "department", "experience_level", "salary", "url",
-           "posted_at", "apply_by")
+           "posted_at", "apply_by", "apply_url")
 
 
 def save_items(db: Session, items: list[JobItem], company: Company | None, now: datetime) -> tuple[set[tuple[str, str]], int]:
@@ -194,6 +198,8 @@ def save_items(db: Session, items: list[JobItem], company: Company | None, now: 
             new += 1
         for f in _FIELDS:
             val = getattr(it, f)
+            if f == "apply_by" and row.criteria_json and row.apply_by:
+                continue  # the last date read from the official advertisement wins
             if val not in (None, ""):
                 setattr(row, f, val[:200] if isinstance(val, str) and f in ("employment_type", "department", "salary") else val)
         row.url = it.url[:1000]
@@ -320,16 +326,60 @@ def candidate_for(db: Session, profile_id: int) -> Candidate:
     return candidate_from_profile(who.details, who.model_dump(exclude={"details"}))
 
 
+def verify_state(j: JobPosting) -> str:
+    """official | verified | unconfirmed | pending | not_found | not_a_job | error."""
+    if j.verify_status == "error" and j.source in OFFICIAL_PLATFORMS:
+        return "official"  # its own site's notice; only the advertisement could not be opened yet
+    if j.verify_status:
+        return j.verify_status
+    return "official" if j.source in OFFICIAL_PLATFORMS else "pending"
+
+
+def criteria_of(j: JobPosting) -> dict[str, Any] | None:
+    if not j.criteria_json:
+        return None
+    try:
+        return json.loads(j.criteria_json)
+    except ValueError:
+        return None
+
+
+def eligibility_of(j: JobPosting, applicant: Applicant | None) -> dict[str, Any] | None:
+    """The eligibility check against the official advertisement (None until it has been read)."""
+    if applicant is None:
+        return None
+    if j.verified_at is None and j.source not in OFFICIAL_PLATFORMS:
+        return {"status": "pending", "summary": "Checking the official advertisement...", "checks": [], "posts": []}
+    crit = criteria_of(j)
+    if crit is not None and crit.get("v") != CRITERIA_VERSION and crit.get("method") == "rules" and j.official_text:
+        crit = rule_criteria(j.official_text)  # read again with the current rules (saved text, no network)
+        j.criteria_json = json.dumps(crit)
+    if crit is None:
+        if j.verified_at is None:
+            return {"status": "pending", "summary": "Reading the official advertisement...", "checks": [], "posts": []}
+        return {"status": "unknown", "summary": "The official advertisement could not be read. Check it before applying.",
+                "checks": [], "posts": []}
+    return evaluate(crit, applicant)
+
+
+def _logo_for(j: JobPosting) -> str | None:
+    # a job site's jobs are from many organisations: show their initials, not the site's logo
+    if not j.company_id or (j.source in SITE_PLATFORMS and j.source not in ("notices", "un")):
+        return None
+    return f"/api/companies/{j.company_id}/logo"
+
+
 def serialize_job(j: JobPosting, full: bool = False, feat: dict[str, Any] | None = None,
-                  fit: dict[str, Any] | None = None) -> dict[str, Any]:
+                  fit: dict[str, Any] | None = None, elig: dict[str, Any] | None = None,
+                  also_on: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     desc = j.description or ""
+    state = verify_state(j)
     out: dict[str, Any] = {
         "id": j.id,
         "title": j.title,
         "company": j.company_name,
         "companyId": j.company_id,
-        # a feed's jobs are from many organisations: show their initials, not the feed site's logo
-        "logoUrl": f"/api/companies/{j.company_id}/logo" if j.company_id and j.source != "feed" else None,
+        "logoUrl": _logo_for(j),
         "location": j.location,
         "isRemote": bool(j.is_remote),
         "employmentType": j.employment_type,
@@ -344,9 +394,17 @@ def serialize_job(j: JobPosting, full: bool = False, feat: dict[str, Any] | None
         "jobType": (feat or {}).get("jobType"),
         "experienceRange": experience_bucket(feat) if feat else None,
         "match": fit,
+        "verifyStatus": state,
+        "verifyNote": j.verify_note or ("From the organisation's own website." if state == "official" else None),
+        "officialUrl": j.official_url or (j.url if state == "official" else None),
+        "officialSite": j.official_site,
+        "applyUrl": j.apply_url,
+        "eligibility": ({k: v for k, v in elig.items() if full or k in ("status", "summary", "post")} if elig else None),
+        "alsoOn": also_on or [],
     }
     if full:
         out["description"] = desc
+        out["officialText"] = (j.official_text or "")[:20000] or None
         if feat:
             out["skillsAsked"] = feat.get("skills", [])
             out["niceToHave"] = feat.get("niceSkills", [])
@@ -355,6 +413,145 @@ def serialize_job(j: JobPosting, full: bool = False, feat: dict[str, Any] | None
 
 JOB_TYPES = ("full-time", "part-time", "internship", "contract")
 EXPERIENCE_RANGES = ("0-1", "1-3", "3-5", "5-10", "10+")
+VERIFY_RANK = {"official": 0, "verified": 1, "unconfirmed": 2, "pending": 3, "error": 4, "not_found": 4, "not_a_job": 9}
+SHOWN_AS_VERIFIED = {"official", "verified"}
+_DOC_URL_RE = re.compile(r"\.(pdf|docx?)(\?|$)", re.I)
+
+
+def site_companies(db: Session) -> list[Company]:
+    """Every job site in the directory (feeds, official notice boards, public job APIs)."""
+    rows = list(db.scalars(select(Company).where(Company.platform.in_(SITE_PLATFORMS))).all())
+    return [c for c in rows if c.platform != "usajobs" or usajobs_configured()]
+
+
+SITES_PATH = Path(__file__).with_name("sites.json")
+_LINK_REASON = {
+    "forbidden": "This site's terms do not allow automated reading. The search opens on the site itself.",
+    None: "This site has no public job feed that can be read. The search opens on the site itself.",
+}
+
+
+def _site_key(url_or_domain: str) -> str:
+    host = re.sub(r"^https?://", "", (url_or_domain or "").lower()).split("/")[0].split(":")[0]
+    host = re.sub(r"^www\.", "", host)
+    parts = host.split(".")
+    if len(parts) >= 3 and parts[-2] in ("co", "gov", "nic", "ac", "org", "net", "edu", "res", "bank", "govt", "com"):
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
+
+def site_catalogue(db: Session) -> dict[str, Any]:
+    """Every site in the job-sources list. Sites read automatically carry their directory entry's status;
+    the others carry a search link (with ``{q}`` for the keywords and ``{l}`` for the location)."""
+    catalogue = json.loads(SITES_PATH.read_text(encoding="utf-8"))
+    by_site: dict[str, list[Company]] = {}
+    for c in db.scalars(select(Company).where(Company.is_builtin.is_(True))).all():
+        urls = [c.careers_url or "", str(c.params.get("url") or ""), c.domain or ""]
+        for key in {_site_key(u) for u in urls if u}:
+            by_site.setdefault(key, []).append(c)
+    sites = []
+    used: set[int] = set()
+    for s in catalogue:
+        matches = [c for c in by_site.get(_site_key(s["domain"]), []) if c.platform != "usajobs" or usajobs_configured()]
+        entry = {k: s.get(k) for k in ("name", "domain", "url", "category", "bestFor", "reliability")}
+        if matches and s.get("terms") != "forbidden":
+            used.update(c.id for c in matches)
+            entry.update({
+                "mode": "auto", "companyIds": [c.id for c in matches],
+                "status": "error" if all(c.status == "error" for c in matches) else
+                          "ok" if any(c.status == "ok" for c in matches) else "new",
+                "statusMessage": next((c.status_message for c in matches if c.status_message), None),
+                "jobCount": sum(c.job_count or 0 for c in matches),
+                "lastFetchedAt": max((c.last_fetched_at.isoformat() for c in matches if c.last_fetched_at), default=None),
+            })
+        else:
+            entry.update({"mode": "link", "searchUrl": s.get("searchUrl")
+                          or f"https://www.google.com/search?q=site%3A{s['domain'].split('/')[0]}+{{q}}+jobs",
+                          "reason": _LINK_REASON.get(s.get("terms"), _LINK_REASON[None])})
+        sites.append(entry)
+    # job sites in the directory that the list does not name (official notice boards, free job APIs)
+    for c in site_companies(db):
+        if c.id in used:
+            continue
+        sites.append({"name": c.name, "domain": _site_key(c.careers_url or str(c.params.get("url") or "")),
+                      "url": c.careers_url or c.params.get("url"), "category": c.industry or "Job sites",
+                      "bestFor": "", "reliability": "Official" if c.platform in OFFICIAL_PLATFORMS else "",
+                      "mode": "auto", "companyIds": [c.id], "status": c.status or "new",
+                      "statusMessage": c.status_message, "jobCount": c.job_count or 0,
+                      "lastFetchedAt": c.last_fetched_at.isoformat() if c.last_fetched_at else None})
+    auto = sum(1 for s in sites if s["mode"] == "auto")
+    return {"sites": sites, "auto": auto, "links": len(sites) - auto}
+
+
+def _canonical(url: str) -> str:
+    u = url.strip().lower().split("#")[0]
+    u = re.sub(r"^https?://(www\.)?", "", u)
+    return u.rstrip("/")
+
+
+_FILLER_RE = re.compile(
+    r"\b(recruitment|notification|notice|apply online|online form|online application|apply now|apply|vacancy|"
+    r"vacancies|posts?|advt|advertisement|out|released|last date[^|]*|20\d\d)\b|\bfor \d+\b|\|.*$|[^a-z0-9 ]+")
+
+
+def _title_core(title: str) -> str:
+    """'BEL Recruitment 2026 - Apply Online for 50 Trainee Engineer Posts' -> 'bel 50 trainee engineer'."""
+    t = _FILLER_RE.sub(" ", (title or "").lower())
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def _dedupe_keys(j: JobPosting) -> list[str]:
+    """Keys that mark two listings as the same job: the official advertisement they lead to, or the same
+    organisation and title words."""
+    keys = []
+    official = j.official_url or (j.url if j.source in OFFICIAL_PLATFORMS else None)
+    if official and (_DOC_URL_RE.search(official) or j.source in OFFICIAL_PLATFORMS - {"page"}):
+        keys.append("u:" + _canonical(official))
+    toks = sorted(tokens(j.title))
+    org = re.sub(r"[^a-z0-9]+", "", (j.company_name or "").lower())[:40]
+    core = _title_core(j.title)
+    if core:
+        keys.append(f"c:{org}|{core}|{(j.location or '').strip().lower()[:40]}")
+    if len(toks) >= 3 and j.source in ("feed", "notices"):
+        keys.append("t:" + " ".join(toks))  # government posts: titles name the body ("BEL Trainee Engineer")
+    return keys
+
+
+def group_duplicates(rows: list[JobPosting]) -> list[tuple[JobPosting, list[JobPosting]]]:
+    """The same job listed on several sites becomes one entry: the best copy, plus the others."""
+    parent = list(range(len(rows)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    owner: dict[str, int] = {}
+    for i, j in enumerate(rows):
+        for k in _dedupe_keys(j):
+            if k in owner:
+                a, b = find(i), find(owner[k])
+                if a != b:
+                    parent[a] = b
+            else:
+                owner[k] = i
+    groups: dict[int, list[JobPosting]] = {}
+    for i, j in enumerate(rows):
+        groups.setdefault(find(i), []).append(j)
+    out = []
+    for members in groups.values():
+        members.sort(key=_job_day, reverse=True)  # newest first, then (stable) the most trustworthy copy
+        members.sort(key=lambda j: (VERIFY_RANK.get(verify_state(j), 5), j.company_id is None, not j.description))
+        best = members[0]
+        out.append((best, members[1:]))
+    return out
+
+
+def _job_day(j: JobPosting) -> str:
+    if j.posted_at:
+        return j.posted_at[:10]
+    return j.first_seen_at.date().isoformat() if j.first_seen_at else ""
 
 
 def search_jobs(
@@ -378,20 +575,35 @@ def search_jobs(
     sort: str = "relevance",
     fetch: bool = True,
     new_since: datetime | None = None,
+    all_sites: bool = False,
+    posted_from: str | None = None,
+    posted_to: str | None = None,
+    verification: str = "all",
+    eligibility: str | None = None,
 ) -> dict[str, Any]:
     """Refresh the chosen sources, then filter, score and sort their jobs.
 
-    ``company_ids`` (default: the user's chosen companies) decides which sites are searched;
-    ``only_company_ids`` narrows the results to some of them (a result filter, like the others).
-    ``fetch=False`` searches the saved jobs only (no website is contacted). ``new_since`` keeps the jobs
-    first found after that time (for alerts).
+    ``company_ids`` (default: the user's chosen companies) decides which sites are searched; ``all_sites``
+    adds every job site in the directory. ``only_company_ids`` narrows the results to some of them.
+    ``fetch=False`` searches the saved jobs only. ``new_since`` keeps the jobs first found after that time.
+    ``posted_from``/``posted_to`` (YYYY-MM-DD) keep jobs posted in that range (or first seen, when the site
+    gives no date). ``verification``: "verified" keeps jobs confirmed on the organisation's own website,
+    "all" keeps every job. ``eligibility``: "eligible" or "possible" (eligible, or to be checked).
+    The same job on several sites is shown once (``alsoOn`` lists the other sites).
     """
     query = Query(keywords=keywords, location=location)
-    ids = company_ids if company_ids is not None else selected_company_ids(db, profile_id)
+    ids = list(company_ids if company_ids is not None else selected_company_ids(db, profile_id))
     companies = list(db.scalars(select(Company).where(Company.id.in_(ids))).all()) if ids else []
+    if all_sites:
+        have = {c.id for c in companies}
+        for c in site_companies(db):
+            if c.id not in have:
+                companies.append(c)
+                ids.append(c.id)
     boards = configured_boards() if include_job_boards and (keywords.strip() or location.strip()) else []
     statuses = refresh_sources(db, companies, boards, query, force=refresh) if fetch else []
-    empty_facets: dict[str, Any] = {"jobTypes": {}, "experience": {}, "companies": [], "industries": {}, "posted": {}}
+    empty_facets: dict[str, Any] = {"jobTypes": {}, "experience": {}, "companies": [], "industries": {}, "posted": {},
+                                    "verification": {}, "eligibility": {}}
 
     scope = []
     if ids:
@@ -400,7 +612,8 @@ def search_jobs(
         scope.append(and_(JobPosting.company_id.is_(None), JobPosting.source.in_(boards)))
     if not scope:
         return {"jobs": [], "total": 0, "sources": statuses, "jobBoards": bool(configured_boards()),
-                "facets": empty_facets, "profileReady": not candidate_for(db, profile_id).is_empty}
+                "facets": empty_facets, "profileReady": not candidate_for(db, profile_id).is_empty,
+                "checking": {"pending": 0, "queued": queue_size()}}
     stmt = select(JobPosting).where(or_(*scope))
     words = _words(keywords)
     for w in words:
@@ -409,16 +622,19 @@ def search_jobs(
     rows = db.scalars(stmt).all()
 
     cand = candidate_for(db, profile_id)
+    prof = db.get(Profile, profile_id)
+    applicant = applicant_from_profile(prof.get_who_i_am().model_dump()) if prof else None
     industry_of = {c.id: c.industry for c in companies}
     name_of = {c.id: c.name for c in companies}
     today = date.today()
     today_iso = today.isoformat()
 
-    # 1. base result: keyword, location, remote, duplicates
-    base: list[tuple[JobPosting, dict[str, Any]]] = []
-    seen: set[tuple[str, str]] = set()
-    for j in sorted(rows, key=lambda r: r.company_id is None):  # company sites first, so their copy wins duplicates
+    # 1. base result: keyword, location, remote, date range; then one entry per job
+    kept: list[JobPosting] = []
+    for j in rows:
         if j.apply_by and j.apply_by < today_iso:  # the last date to apply has passed
+            continue
+        if verify_state(j) == "not_a_job":
             continue
         if new_since is not None and not is_new(j, new_since):
             continue
@@ -426,23 +642,43 @@ def search_jobs(
             continue
         if location.strip() and not location_matches(j.location, location, j.is_remote):
             continue
-        # the same job from a job board and from the company's own site: keep the company's copy
-        dupe = (j.title.strip().lower(), j.company_name.strip().lower(), (j.location or "").strip().lower()[:60])
-        if j.company_id is None and dupe in seen:
+        day = _job_day(j)
+        if posted_from and (not day or day < posted_from):
             continue
-        seen.add(dupe)
-        base.append((j, features_of(j)))
+        if posted_to and (not day or day > posted_to):
+            continue
+        kept.append(j)
+    # jobs from an organisation's own careers site: their rules come from their own text (no network needed)
+    for j in kept:
+        if j.source in OFFICIAL_PLATFORMS and j.source != "notices" and needs_check(j):
+            apply_result(j, verify_job(None, ref_of(j)))
+    base: list[tuple[JobPosting, dict[str, Any], list[JobPosting], dict[str, Any] | None]] = []
+    for best, others in group_duplicates(kept):
+        base.append((best, features_of(best), others, eligibility_of(best, applicant)))
     db.commit()  # store newly computed features
+
+    # jobs still to be checked against their official advertisement: the ones in this search first
+    todo = [j for j, _f, _o, _e in base if needs_check(j)]
+    if todo:
+        # the most useful first: posts that lead to official advertisements, newest first; with keywords or
+        # a location the user is waiting for exactly these, so they all go first
+        order = {"feed": 0, "notices": 1}
+        todo.sort(key=lambda j: _job_day(j), reverse=True)
+        todo.sort(key=lambda j: order.get(j.source, 2))
+        focused = bool(words or location.strip())
+        for n, j in enumerate(todo):
+            enqueue([j.id], priority=0 if focused or n < 150 else 1 + order.get(j.source, 2))
 
     def age_days(j: JobPosting) -> int | None:
         try:
-            return (today - date.fromisoformat(j.posted_at or "")).days
+            return (today - date.fromisoformat(_job_day(j))).days
         except ValueError:
             return None
 
     # 2. facet counts over the base result, so the user sees how many jobs each filter keeps
-    facets: dict[str, Any] = {"jobTypes": {}, "experience": {}, "companies": {}, "industries": {}, "posted": {}}
-    for j, feat in base:
+    facets: dict[str, Any] = {"jobTypes": {}, "experience": {}, "companies": {}, "industries": {}, "posted": {},
+                              "verification": {}, "eligibility": {}}
+    for j, feat, _others, elig in base:
         jt = feat.get("jobType") or "unspecified"
         facets["jobTypes"][jt] = facets["jobTypes"].get(jt, 0) + 1
         eb = experience_bucket(feat) or "unspecified"
@@ -455,6 +691,10 @@ def search_jobs(
         for days in (1, 7, 30):
             if d is not None and d <= days:
                 facets["posted"][str(days)] = facets["posted"].get(str(days), 0) + 1
+        vs = verify_state(j)
+        facets["verification"][vs] = facets["verification"].get(vs, 0) + 1
+        es = (elig or {}).get("status") or "unknown"
+        facets["eligibility"][es] = facets["eligibility"].get(es, 0) + 1
     facets["companies"] = sorted(
         ({"id": cid or None, "name": name_of.get(cid, "Job boards"), "count": n} for cid, n in facets["companies"].items()),
         key=lambda x: (-x["count"], x["name"]),
@@ -465,8 +705,15 @@ def search_jobs(
     wanted_exp = {e for e in (experience or []) if e}
     wanted_ind = {i for i in (industries or []) if i}
     only = set(only_company_ids or [])
-    scored: list[tuple[JobPosting, dict[str, Any], dict[str, Any] | None, int]] = []
-    for j, feat in base:
+    scored: list[tuple[JobPosting, dict[str, Any], dict[str, Any] | None, int, list[JobPosting], dict[str, Any] | None]] = []
+    for j, feat, others, elig in base:
+        if verification == "verified" and verify_state(j) not in SHOWN_AS_VERIFIED:
+            continue
+        estatus = (elig or {}).get("status")
+        if eligibility == "eligible" and estatus != "eligible":
+            continue
+        if eligibility == "possible" and estatus not in ("eligible", "check"):
+            continue
         if wanted_types and (feat.get("jobType") or "unspecified") not in wanted_types:
             continue
         if wanted_exp and (experience_bucket(feat) or "unspecified") not in wanted_exp:
@@ -487,18 +734,36 @@ def search_jobs(
         title_low = j.title.lower()
         hits = sum(1 for w in words if w in title_low)
         relevance = 2 if words and hits == len(words) else 1 if hits else 0
-        scored.append((j, feat, fit, relevance))
+        scored.append((j, feat, fit, relevance, others, elig))
 
+    elig_rank = {"eligible": 3, "check": 2, "unknown": 1, "pending": 1, "no_profile": 1, "not_eligible": 0}
     if sort == "newest":
         scored.sort(key=lambda x: x[0].posted_at or "", reverse=True)
     elif sort == "match":
-        scored.sort(key=lambda x: ((x[2] or {}).get("score", -1), x[0].posted_at or ""), reverse=True)
-    else:  # relevance: title matches first, then match score, then newest
-        scored.sort(key=lambda x: (x[3], (x[2] or {}).get("score", -1), x[0].posted_at or ""), reverse=True)
+        scored.sort(key=lambda x: (elig_rank.get((x[5] or {}).get("status", ""), 1), (x[2] or {}).get("score", -1),
+                                   x[0].posted_at or ""), reverse=True)
+    else:  # relevance: title matches first, then eligibility and match score, then newest
+        scored.sort(key=lambda x: (x[3], elig_rank.get((x[5] or {}).get("status", ""), 1), (x[2] or {}).get("score", -1),
+                                   x[0].posted_at or ""), reverse=True)
 
-    page = [serialize_job(j, feat=feat, fit=fit) for j, feat, fit, _r in scored[offset : offset + limit]]
+    def also(others: list[JobPosting]) -> list[dict[str, Any]]:
+        out, labels = [], set()
+        for o in others:
+            label = PLATFORM_LABELS.get(o.source, o.source)
+            if o.source == "feed" and o.company_id:
+                label = name_of.get(o.company_id, label)
+            if label in labels:
+                continue
+            labels.add(label)
+            out.append({"source": label, "url": o.url, "id": o.id})
+        return out
+
+    page = [serialize_job(j, feat=feat, fit=fit, elig=elig, also_on=also(others))
+            for j, feat, fit, _r, others, elig in scored[offset : offset + limit]]
+    pending = sum(1 for j, _f, _o, _e in base if verify_state(j) == "pending")
     return {"jobs": page, "total": len(scored), "sources": statuses, "jobBoards": bool(configured_boards()),
-            "facets": facets, "profileReady": not cand.is_empty}
+            "facets": facets, "profileReady": not cand.is_empty,
+            "checking": {"pending": pending, "queued": queue_size()}}
 
 
 def job_detail(db: Session, job_id: int, profile_id: int | None = None) -> dict[str, Any] | None:
@@ -532,11 +797,15 @@ def job_detail(db: Session, job_id: int, profile_id: int | None = None) -> dict[
 def _detail_out(db: Session, j: JobPosting, profile_id: int | None) -> dict[str, Any]:
     feat = features_of(j)
     db.commit()
-    fit = None
+    fit = elig = None
     if profile_id is not None:
         fit = match(feat, candidate_for(db, profile_id), title=j.title, description=j.description,
                     location=j.location, is_remote=j.is_remote)
-    return serialize_job(j, full=True, feat=feat, fit=fit)
+        prof = db.get(Profile, profile_id)
+        elig = eligibility_of(j, applicant_from_profile(prof.get_who_i_am().model_dump()) if prof else None)
+    if needs_check(j):
+        enqueue([j.id], priority=-1)  # the user is looking at it: check it first
+    return serialize_job(j, full=True, feat=feat, fit=fit, elig=elig)
 
 
 def job_insights(db: Session, job_id: int, profile_id: int) -> dict[str, Any] | None:
