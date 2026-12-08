@@ -107,11 +107,13 @@ class AIProvider:
         response_schema: Any = None,
         system_instruction: str | None = None,
         temperature: float = 0.1,
+        attachments: list[tuple[bytes, str]] | None = None,
     ) -> Any | None:
         """Generate structured JSON using Gemini, or return None if unconfigured/failed.
 
         If ``response_schema`` is a Pydantic BaseModel subclass, returns either
         the parsed Pydantic instance (when populated by SDK) or parsed JSON dict/list.
+        ``attachments`` are (bytes, mime_type) pairs, e.g. a PDF or image the model should read.
         """
         client = self._get_client()
         if client is None or genai_types is None:
@@ -128,9 +130,13 @@ class AIProvider:
                 cfg_kwargs["system_instruction"] = system_instruction
 
             config = genai_types.GenerateContentConfig(**cfg_kwargs)
+            contents: Any = prompt
+            if attachments:
+                contents = [genai_types.Part.from_bytes(data=data, mime_type=mime) for data, mime in attachments]
+                contents.append(prompt)
             response = client.models.generate_content(
                 model=self.model,
-                contents=prompt,
+                contents=contents,
                 config=config,
             )
 
@@ -243,3 +249,16 @@ class AIProvider:
 def get_provider(api_key: str | None = None, model: str | None = None) -> AIProvider:
     """Instantiate an AIProvider with optional explicit API key and model override."""
     return AIProvider(api_key=api_key, model=model)
+
+
+def get_configured_api_key(db: Any) -> str | None:
+    """The Gemini key for this server: one saved in the settings table (older versions), else
+    GEMINI_API_KEY from the environment or the git-ignored .env. It is never exposed through the API."""
+    from app.db.models import Setting
+
+    row = db.get(Setting, "gemini_api_key")
+    if row is not None:
+        val = row.get_value()
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    return resolve_api_key(None) or None

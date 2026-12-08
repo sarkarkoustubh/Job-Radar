@@ -1,4 +1,4 @@
-"""FastAPI application entrypoint for Job Radar."""
+"""FastAPI application entrypoint: resume parsing and the candidate profile form."""
 
 from __future__ import annotations
 
@@ -11,40 +11,23 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
-from app.ai.provider import get_provider
-from app.api import (
-    jobs_router,
-    profiles_router,
-    runs_router,
-    settings_router,
-    sources_router,
-    tracker_router,
-)
+from app.ai.provider import get_configured_api_key, get_provider
+from app.api import profiles_router, resume_router
 from app.config import FRONTEND_DIST_DIR, ensure_data_dirs
 from app.db.database import get_db, init_db
-from app.pipeline.runner import get_configured_api_key
-from app.scheduler import scan_scheduler
-from app.storage.files import get_artifact_path, guess_media_type
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     ensure_data_dirs()
-    init_db(seed=True)
-    scan_scheduler.start()
-    try:
-        yield
-    finally:
-        scan_scheduler.shutdown()
+    init_db()
+    yield
 
 
 app = FastAPI(
     title="Job Radar API",
-    description=(
-        "Strict completeness-audited government & academic recruitment scanner, "
-        "official PDF extractor, and 3-mode eligibility engine."
-    ),
-    version="1.0.0",
+    description="Resume parser and candidate profile form: upload a resume or fill the form by hand.",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -59,33 +42,12 @@ app.add_middleware(
 
 @app.get("/api/health", tags=["health"])
 def health_check(db: Session = Depends(get_db)) -> dict[str, Any]:
-    api_key = get_configured_api_key(db)
-    provider = get_provider(api_key=api_key)
-    return {
-        "status": "ok",
-        "ai_configured": provider.is_configured,
-    }
+    provider = get_provider(api_key=get_configured_api_key(db))
+    return {"status": "ok", "ai_configured": provider.is_configured}
 
 
-@app.get("/api/artifacts/{sha256}", tags=["artifacts"])
-def stream_artifact(sha256: str) -> FileResponse:
-    path = get_artifact_path(sha256)
-    if path is None or not path.is_file():
-        raise HTTPException(status_code=404, detail=f"Artifact '{sha256}' not found")
-    media_type = guess_media_type(path)
-    return FileResponse(
-        path=path,
-        media_type=media_type,
-        headers={"Content-Disposition": f'inline; filename="{path.name}"'},
-    )
-
-
-app.include_router(jobs_router)
-app.include_router(runs_router)
+app.include_router(resume_router)
 app.include_router(profiles_router)
-app.include_router(sources_router)
-app.include_router(tracker_router)
-app.include_router(settings_router)
 
 
 # Serve built React SPA (`frontend/dist`) when present, with SPA client-side route fallback

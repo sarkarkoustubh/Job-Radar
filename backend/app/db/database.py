@@ -11,7 +11,7 @@ from app.config import DATABASE_URL, ensure_data_dirs
 
 
 class Base(DeclarativeBase):
-    """Base declarative class for all Job Radar ORM models."""
+    """Base declarative class for the ORM models."""
 
 
 def create_sqlite_engine(database_url: str = DATABASE_URL) -> Engine:
@@ -60,8 +60,8 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-def init_db(target_engine: Engine | None = None, seed: bool = False) -> None:
-    """Create all database tables (and optionally run idempotent seeding)."""
+def init_db(target_engine: Engine | None = None) -> None:
+    """Create all database tables (no migrations: new tables only)."""
     bind_engine = target_engine or engine
     if bind_engine is engine:
         ensure_data_dirs()
@@ -70,9 +70,3 @@ def init_db(target_engine: Engine | None = None, seed: bool = False) -> None:
     import app.db.models  # noqa: F401
 
     Base.metadata.create_all(bind=bind_engine)
-
-    if seed:
-        from app.db.seed import seed_db
-
-        with Session(bind=bind_engine, expire_on_commit=False) as db:
-            seed_db(db)
