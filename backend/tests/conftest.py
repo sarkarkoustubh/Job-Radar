@@ -1,4 +1,4 @@
-"""Pytest configuration: no Gemini key, and an isolated temporary database per test."""
+"""Pytest configuration: no Gemini or job-board keys, no network, and an isolated temporary database per test."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import sys
 from collections.abc import Generator
 from pathlib import Path
 
+import httpx
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -27,6 +28,18 @@ def _no_gemini_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     monkeypatch.setattr(app_config.settings, "gemini_api_key", "")
     monkeypatch.setattr(app_config, "DB_PATH", tmp_path / "no-real-db" / "job_radar.db")
+    for key in ("ADZUNA_APP_ID", "ADZUNA_APP_KEY", "JOOBLE_API_KEY", "SERPAPI_KEY"):
+        monkeypatch.delenv(key, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Real HTTP requests fail in tests; job-source tests use httpx.MockTransport with sample responses."""
+
+    def _blocked(self: httpx.HTTPTransport, request: httpx.Request) -> httpx.Response:
+        raise RuntimeError(f"Network access in tests is not allowed: {request.url}")
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", _blocked)
 
 
 @pytest.fixture()

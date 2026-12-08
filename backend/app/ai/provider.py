@@ -64,7 +64,7 @@ class AIProvider:
     """Swappable LLM/Vision provider with automatic offline fallback detection.
 
     When a Gemini API key is configured, uses ``google-genai`` (default model
-    ``gemini-2.5-flash``) for structured JSON extraction, CV parsing, role
+    ``gemini-3.1-flash-lite``, free tier) for structured JSON extraction, CV parsing, role
     summarisation, and Vision OCR. When no API key is set (or on transient API
     failures), methods return ``None`` cleanly so callers seamlessly execute
     their deterministic heuristic/rule-based fallback without crashing.

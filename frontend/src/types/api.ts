@@ -166,3 +166,147 @@ export function emptyForm(): ProfileForm {
     computed: { age: null, totalExperience: null, highestQualification: null },
   }
 }
+
+// ---------------------------------------------------------------------------- job search
+
+export interface Company {
+  id: number
+  name: string
+  platform: string
+  careersUrl: string | null
+  logoUrl: string | null
+  industry: string | null
+  hq: string | null
+  custom: boolean
+  selected: boolean
+  status: 'new' | 'ok' | 'error'
+  statusMessage: string | null
+  jobCount: number
+  lastFetchedAt: string | null
+}
+
+export interface SourceStatus {
+  name: string
+  companyId?: number
+  board?: string
+  ok: boolean
+  message: string | null
+  jobCount?: number
+  newJobs: number
+  refreshed: boolean
+}
+
+export interface JobSummary {
+  id: number
+  title: string
+  company: string
+  companyId: number | null
+  logoUrl: string | null
+  location: string
+  isRemote: boolean
+  employmentType: string | null
+  department: string | null
+  experienceLevel: string | null
+  salary: string | null
+  url: string
+  postedAt: string | null
+  /** Last date to apply (YYYY-MM-DD), when the post gives one. */
+  applyBy: string | null
+  source: string
+  snippet: string
+  jobType: 'full-time' | 'part-time' | 'internship' | 'contract' | null
+  experienceRange: string | null
+  match: JobMatch | null
+}
+
+export interface JobMatch {
+  score: number
+  label: string
+  matchedSkills: string[]
+  missingSkills: string[]
+  niceToHaveMissing: string[]
+  notes: string[]
+  basis: 'full' | 'title'
+  parts: Partial<Record<'skills' | 'role' | 'experience' | 'education' | 'location', number>>
+}
+
+export interface JobDetail extends JobSummary {
+  description: string
+  detailError?: string
+  skillsAsked?: string[]
+  niceToHave?: string[]
+}
+
+export interface JobInsightSection {
+  key: 'responsibilities' | 'requirements' | 'niceToHave' | 'perks'
+  title: string
+  points: string[]
+}
+
+/** Key points of a job and advice for the user's profile (GET /api/jobs/{id}/insights). */
+export interface JobInsights {
+  summary: string
+  sections: JobInsightSection[]
+  strengths: string[]
+  gaps: { point: string; suggestion: string }[]
+  resumeTips: string[]
+  keywords: string[]
+  hasDescription: boolean
+  enhanced: boolean
+}
+
+export type SortOrder = 'relevance' | 'match' | 'newest'
+
+export interface JobFacets {
+  jobTypes: Record<string, number>
+  experience: Record<string, number>
+  companies: { id: number | null; name: string; count: number }[]
+  industries: Record<string, number>
+  posted: Record<string, number>
+}
+
+export interface JobSearchRequest {
+  keywords?: string
+  location?: string
+  remoteOnly?: boolean
+  companyIds?: number[] | null
+  includeJobBoards?: boolean
+  refresh?: boolean
+  limit?: number
+  offset?: number
+  jobTypes?: string[]
+  experience?: string[]
+  postedWithinDays?: number | null
+  salaryOnly?: boolean
+  industries?: string[]
+  onlyCompanyIds?: number[]
+  minMatch?: number | null
+  sort?: SortOrder
+  /** Only the jobs that are new since this alert was last viewed. */
+  alertId?: number | null
+}
+
+/** A saved search: new jobs matching it are counted (GET /api/alerts). */
+export interface JobAlert {
+  id: number
+  name: string
+  search: JobSearchRequest
+  newCount: number
+  createdAt: string
+  lastViewedAt: string
+  lastCheckedAt: string | null
+}
+
+export interface JobSearchResponse {
+  jobs: JobSummary[]
+  total: number
+  sources: SourceStatus[]
+  jobBoards: boolean
+  facets: JobFacets
+  profileReady: boolean
+}
+
+export interface AddCustomCompanyResponse {
+  company: Company
+  status: SourceStatus | null
+}

@@ -1,0 +1,794 @@
+[
+ {
+  "name": "Accenture",
+  "domain": "accenture.com",
+  "platform": "workday",
+  "params": {
+   "host": "accenture.wd103.myworkdayjobs.com",
+   "tenant": "accenture",
+   "site": "AccentureCareers"
+  },
+  "careers_url": "https://accenture.wd103.myworkdayjobs.com/AccentureCareers",
+  "industry": "Consulting & IT Services",
+  "hq": "Ireland"
+ },
+ {
+  "name": "Affirm",
+  "domain": "affirm.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "affirm"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/affirm",
+  "industry": "Fintech",
+  "hq": "USA"
+ },
+ {
+  "name": "Airbnb",
+  "domain": "airbnb.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "airbnb"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/airbnb",
+  "industry": "Travel & Hospitality",
+  "hq": "USA"
+ },
+ {
+  "name": "Airtable",
+  "domain": "airtable.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "airtable"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/airtable",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "Amazon",
+  "domain": "amazon.com",
+  "platform": "amazon",
+  "params": {},
+  "careers_url": "https://www.amazon.jobs",
+  "industry": "Retail & E-commerce",
+  "hq": "USA"
+ },
+ {
+  "name": "Anthropic",
+  "domain": "anthropic.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "anthropic"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/anthropic",
+  "industry": "Data & AI",
+  "hq": "USA"
+ },
+ {
+  "name": "Asana",
+  "domain": "asana.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "asana"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/asana",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "Binance",
+  "domain": "binance.com",
+  "platform": "lever",
+  "params": {
+   "site": "binance"
+  },
+  "careers_url": "https://jobs.lever.co/binance",
+  "industry": "Fintech",
+  "hq": "Global"
+ },
+ {
+  "name": "Bosch",
+  "domain": "bosch.com",
+  "platform": "smartrecruiters",
+  "params": {
+   "company": "BoschGroup"
+  },
+  "careers_url": "https://careers.smartrecruiters.com/BoschGroup",
+  "industry": "Engineering & Manufacturing",
+  "hq": "Germany"
+ },
+ {
+  "name": "Brex",
+  "domain": "brex.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "brex"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/brex",
+  "industry": "Fintech",
+  "hq": "USA"
+ },
+ {
+  "name": "Canva",
+  "domain": "canva.com",
+  "platform": "smartrecruiters",
+  "params": {
+   "company": "Canva"
+  },
+  "careers_url": "https://careers.smartrecruiters.com/Canva",
+  "industry": "Software",
+  "hq": "Australia"
+ },
+ {
+  "name": "Chime",
+  "domain": "chime.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "chime"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/chime",
+  "industry": "Fintech",
+  "hq": "USA"
+ },
+ {
+  "name": "Cloudflare",
+  "domain": "cloudflare.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "cloudflare"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/cloudflare",
+  "industry": "Cloud & Security",
+  "hq": "USA"
+ },
+ {
+  "name": "Cohere",
+  "domain": "cohere.com",
+  "platform": "ashby",
+  "params": {
+   "org": "cohere"
+  },
+  "careers_url": "https://jobs.ashbyhq.com/cohere",
+  "industry": "Data & AI",
+  "hq": "Canada"
+ },
+ {
+  "name": "Coinbase",
+  "domain": "coinbase.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "coinbase"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/coinbase",
+  "industry": "Fintech",
+  "hq": "USA"
+ },
+ {
+  "name": "CRED",
+  "domain": "cred.club",
+  "platform": "lever",
+  "params": {
+   "site": "cred"
+  },
+  "careers_url": "https://jobs.lever.co/cred",
+  "industry": "Fintech",
+  "hq": "India"
+ },
+ {
+  "name": "CVS Health",
+  "domain": "cvshealth.com",
+  "platform": "workday",
+  "params": {
+   "host": "cvshealth.wd1.myworkdayjobs.com",
+   "tenant": "cvshealth",
+   "site": "CVS_Health_Careers"
+  },
+  "careers_url": "https://cvshealth.wd1.myworkdayjobs.com/CVS_Health_Careers",
+  "industry": "Healthcare",
+  "hq": "USA"
+ },
+ {
+  "name": "Databricks",
+  "domain": "databricks.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "databricks"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/databricks",
+  "industry": "Data & AI",
+  "hq": "USA"
+ },
+ {
+  "name": "Datadog",
+  "domain": "datadoghq.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "datadog"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/datadog",
+  "industry": "Cloud & Security",
+  "hq": "USA"
+ },
+ {
+  "name": "Discord",
+  "domain": "discord.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "discord"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/discord",
+  "industry": "Consumer Internet",
+  "hq": "USA"
+ },
+ {
+  "name": "Dropbox",
+  "domain": "dropbox.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "dropbox"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/dropbox",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "Druva",
+  "domain": "druva.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "druva"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/druva",
+  "industry": "Cloud & Security",
+  "hq": "India"
+ },
+ {
+  "name": "Duolingo",
+  "domain": "duolingo.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "duolingo"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/duolingo",
+  "industry": "Education",
+  "hq": "USA"
+ },
+ {
+  "name": "Elastic",
+  "domain": "elastic.co",
+  "platform": "greenhouse",
+  "params": {
+   "board": "elastic"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/elastic",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "ElevenLabs",
+  "domain": "elevenlabs.io",
+  "platform": "ashby",
+  "params": {
+   "org": "elevenlabs"
+  },
+  "careers_url": "https://jobs.ashbyhq.com/elevenlabs",
+  "industry": "Data & AI",
+  "hq": "Global"
+ },
+ {
+  "name": "FacultyTick (Academic & research jobs)",
+  "domain": "facultytick.com",
+  "platform": "feed",
+  "params": {
+   "url": "https://www.facultytick.com/feed/",
+   "department": "Academic & research"
+  },
+  "careers_url": "https://www.facultytick.com/",
+  "industry": "Academic & research",
+  "hq": "India"
+ },
+ {
+  "name": "Figma",
+  "domain": "figma.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "figma"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/figma",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "FreeJobAlert (Government jobs)",
+  "domain": "freejobalert.com",
+  "platform": "feed",
+  "params": {
+   "url": "https://www.freejobalert.com/feed/",
+   "department": "Government"
+  },
+  "careers_url": "https://www.freejobalert.com/latest-notifications/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "Freshworks",
+  "domain": "freshworks.com",
+  "platform": "smartrecruiters",
+  "params": {
+   "company": "Freshworks"
+  },
+  "careers_url": "https://careers.smartrecruiters.com/Freshworks",
+  "industry": "Software",
+  "hq": "India"
+ },
+ {
+  "name": "GitLab",
+  "domain": "gitlab.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "gitlab"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/gitlab",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "Groww",
+  "domain": "groww.in",
+  "platform": "greenhouse",
+  "params": {
+   "board": "groww"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/groww",
+  "industry": "Fintech",
+  "hq": "India"
+ },
+ {
+  "name": "Gusto",
+  "domain": "gusto.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "gusto"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/gusto",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "HackerRank",
+  "domain": "hackerrank.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "hackerrank"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/hackerrank",
+  "industry": "Software",
+  "hq": "India"
+ },
+ {
+  "name": "Harvey",
+  "domain": "harvey.ai",
+  "platform": "ashby",
+  "params": {
+   "org": "harvey"
+  },
+  "careers_url": "https://jobs.ashbyhq.com/harvey",
+  "industry": "Data & AI",
+  "hq": "USA"
+ },
+ {
+  "name": "IndGovtJobs (Government jobs)",
+  "domain": "indgovtjobs.in",
+  "platform": "feed",
+  "params": {
+   "url": "https://www.indgovtjobs.in/feeds/posts/default?alt=rss&max-results=100",
+   "department": "Government",
+   "skip_categories": "Education wise Govt Jobs"
+  },
+  "careers_url": "https://www.indgovtjobs.in/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "InMobi",
+  "domain": "inmobi.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "inmobi"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/inmobi",
+  "industry": "Advertising Tech",
+  "hq": "India"
+ },
+ {
+  "name": "Instacart",
+  "domain": "instacart.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "instacart"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/instacart",
+  "industry": "Retail & E-commerce",
+  "hq": "USA"
+ },
+ {
+  "name": "Intercom",
+  "domain": "intercom.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "intercom"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/intercom",
+  "industry": "Software",
+  "hq": "Ireland"
+ },
+ {
+  "name": "Linear",
+  "domain": "linear.app",
+  "platform": "ashby",
+  "params": {
+   "org": "linear"
+  },
+  "careers_url": "https://jobs.ashbyhq.com/linear",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "Lyft",
+  "domain": "lyft.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "lyft"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/lyft",
+  "industry": "Mobility",
+  "hq": "USA"
+ },
+ {
+  "name": "Meesho",
+  "domain": "meesho.com",
+  "platform": "lever",
+  "params": {
+   "site": "meesho"
+  },
+  "careers_url": "https://jobs.lever.co/meesho",
+  "industry": "Retail & E-commerce",
+  "hq": "India"
+ },
+ {
+  "name": "MongoDB",
+  "domain": "mongodb.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "mongodb"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/mongodb",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "Notion",
+  "domain": "notion.com",
+  "platform": "ashby",
+  "params": {
+   "org": "notion"
+  },
+  "careers_url": "https://jobs.ashbyhq.com/notion",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "Okta",
+  "domain": "okta.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "okta"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/okta",
+  "industry": "Cloud & Security",
+  "hq": "USA"
+ },
+ {
+  "name": "OpenAI",
+  "domain": "openai.com",
+  "platform": "ashby",
+  "params": {
+   "org": "openai"
+  },
+  "careers_url": "https://jobs.ashbyhq.com/openai",
+  "industry": "Data & AI",
+  "hq": "USA"
+ },
+ {
+  "name": "Palantir",
+  "domain": "palantir.com",
+  "platform": "lever",
+  "params": {
+   "site": "palantir"
+  },
+  "careers_url": "https://jobs.lever.co/palantir",
+  "industry": "Data & AI",
+  "hq": "USA"
+ },
+ {
+  "name": "Paytm",
+  "domain": "paytm.com",
+  "platform": "lever",
+  "params": {
+   "site": "paytm"
+  },
+  "careers_url": "https://jobs.lever.co/paytm",
+  "industry": "Fintech",
+  "hq": "India"
+ },
+ {
+  "name": "Perplexity",
+  "domain": "perplexity.ai",
+  "platform": "ashby",
+  "params": {
+   "org": "perplexity"
+  },
+  "careers_url": "https://jobs.ashbyhq.com/perplexity",
+  "industry": "Data & AI",
+  "hq": "USA"
+ },
+ {
+  "name": "Pinterest",
+  "domain": "pinterest.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "pinterest"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/pinterest",
+  "industry": "Consumer Internet",
+  "hq": "USA"
+ },
+ {
+  "name": "PostHog",
+  "domain": "posthog.com",
+  "platform": "ashby",
+  "params": {
+   "org": "posthog"
+  },
+  "careers_url": "https://jobs.ashbyhq.com/posthog",
+  "industry": "Software",
+  "hq": "Global"
+ },
+ {
+  "name": "Ramp",
+  "domain": "ramp.com",
+  "platform": "ashby",
+  "params": {
+   "org": "ramp"
+  },
+  "careers_url": "https://jobs.ashbyhq.com/ramp",
+  "industry": "Fintech",
+  "hq": "USA"
+ },
+ {
+  "name": "Reddit",
+  "domain": "reddit.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "reddit"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/reddit",
+  "industry": "Consumer Internet",
+  "hq": "USA"
+ },
+ {
+  "name": "Replit",
+  "domain": "replit.com",
+  "platform": "ashby",
+  "params": {
+   "org": "replit"
+  },
+  "careers_url": "https://jobs.ashbyhq.com/replit",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "Robinhood",
+  "domain": "robinhood.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "robinhood"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/robinhood",
+  "industry": "Fintech",
+  "hq": "USA"
+ },
+ {
+  "name": "Roblox",
+  "domain": "roblox.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "roblox"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/roblox",
+  "industry": "Gaming",
+  "hq": "USA"
+ },
+ {
+  "name": "Rubrik",
+  "domain": "rubrik.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "rubrik"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/rubrik",
+  "industry": "Cloud & Security",
+  "hq": "USA"
+ },
+ {
+  "name": "Salesforce",
+  "domain": "salesforce.com",
+  "platform": "workday",
+  "params": {
+   "host": "salesforce.wd12.myworkdayjobs.com",
+   "tenant": "salesforce",
+   "site": "External_Career_Site"
+  },
+  "careers_url": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "Samsara",
+  "domain": "samsara.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "samsara"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/samsara",
+  "industry": "IoT",
+  "hq": "USA"
+ },
+ {
+  "name": "SarkariResult (Government jobs)",
+  "domain": "sarkariresult.com",
+  "platform": "feed",
+  "params": {
+   "url": "https://www.sarkariresult.com/feed/",
+   "department": "Government"
+  },
+  "careers_url": "https://www.sarkariresult.com/latestjob/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "Sarvam AI",
+  "domain": "sarvam.ai",
+  "platform": "ashby",
+  "params": {
+   "org": "sarvam"
+  },
+  "careers_url": "https://jobs.ashbyhq.com/sarvam",
+  "industry": "Data & AI",
+  "hq": "India"
+ },
+ {
+  "name": "Scale AI",
+  "domain": "scale.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "scaleai"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/scaleai",
+  "industry": "Data & AI",
+  "hq": "USA"
+ },
+ {
+  "name": "Spotify",
+  "domain": "spotify.com",
+  "platform": "lever",
+  "params": {
+   "site": "spotify"
+  },
+  "careers_url": "https://jobs.lever.co/spotify",
+  "industry": "Consumer Internet",
+  "hq": "Sweden"
+ },
+ {
+  "name": "Squarespace",
+  "domain": "squarespace.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "squarespace"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/squarespace",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "Stripe",
+  "domain": "stripe.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "stripe"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/stripe",
+  "industry": "Fintech",
+  "hq": "USA"
+ },
+ {
+  "name": "Supabase",
+  "domain": "supabase.com",
+  "platform": "ashby",
+  "params": {
+   "org": "supabase"
+  },
+  "careers_url": "https://jobs.ashbyhq.com/supabase",
+  "industry": "Software",
+  "hq": "Global"
+ },
+ {
+  "name": "Twilio",
+  "domain": "twilio.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "twilio"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/twilio",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "Ubisoft",
+  "domain": "ubisoft.com",
+  "platform": "smartrecruiters",
+  "params": {
+   "company": "Ubisoft2"
+  },
+  "careers_url": "https://careers.smartrecruiters.com/Ubisoft2",
+  "industry": "Gaming",
+  "hq": "France"
+ },
+ {
+  "name": "Wise",
+  "domain": "wise.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "wise"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/wise",
+  "industry": "Fintech",
+  "hq": "UK"
+ },
+ {
+  "name": "Workday",
+  "domain": "workday.com",
+  "platform": "workday",
+  "params": {
+   "host": "workday.wd5.myworkdayjobs.com",
+   "tenant": "workday",
+   "site": "Workday"
+  },
+  "careers_url": "https://workday.wd5.myworkdayjobs.com/Workday",
+  "industry": "Software",
+  "hq": "USA"
+ },
+ {
+  "name": "Zeta",
+  "domain": "zeta.tech",
+  "platform": "lever",
+  "params": {
+   "site": "zeta"
+  },
+  "careers_url": "https://jobs.lever.co/zeta",
+  "industry": "Fintech",
+  "hq": "India"
+ },
+ {
+  "name": "Zscaler",
+  "domain": "zscaler.com",
+  "platform": "greenhouse",
+  "params": {
+   "board": "zscaler"
+  },
+  "careers_url": "https://job-boards.greenhouse.io/zscaler",
+  "industry": "Cloud & Security",
+  "hq": "USA"
+ }
+]

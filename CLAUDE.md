@@ -6,13 +6,15 @@ Guidance for Claude Code (and other contributors) working in this repository.
 
 Job Radar (on the `agniv_dev` branch) is a candidate-profile builder. A user either **uploads a resume**,
 and the parser fills the profile form, or **fills the form manually**. Values filled from a resume stay
-editable, and uncertain ones are flagged for review. FastAPI + SQLite backend (`backend/app`), React 19 +
-Vite + Tailwind SPA (`frontend/`).
+editable, and uncertain ones are flagged for review. The user then **finds jobs**: picks companies (built-in
+directory or any careers-page URL) and searches their current openings. FastAPI + SQLite backend
+(`backend/app`), React 19 + Vite + Tailwind SPA (`frontend/`).
 
 The earlier job-scanner features (crawlers, pipeline, eligibility engine, job pages) were removed from
 this branch to keep it focused. They are still in git history (commit `5d3f544`) and on `main`.
 
 Read before larger changes: [docs/RESUME_PARSER.md](docs/RESUME_PARSER.md) (parser flow, API, accuracy),
+[docs/JOB_SEARCH.md](docs/JOB_SEARCH.md) (job sources, detection, search, the phase plan),
 [docs/PROFILE_FIELDS_SPEC.md](docs/PROFILE_FIELDS_SPEC.md) (the form, from Kaustab), and
 [docs/DESIGN.md](docs/DESIGN.md) (UI tokens).
 
@@ -26,7 +28,7 @@ Read before larger changes: [docs/RESUME_PARSER.md](docs/RESUME_PARSER.md) (pars
 ## Commands (run from the repo root)
 
 ```powershell
-.venv\Scripts\python.exe -m pytest -q                         # 21 tests, offline, ~5 s
+.venv\Scripts\python.exe -m pytest -q                         # 126 tests, offline (network blocked), ~6 s
 cd backend; ..\.venv\Scripts\python.exe -m tests.resume_eval  # per-field accuracy on 14 sample resumes
 $env:PYTHONPATH = "backend"; .venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 npm.cmd --prefix frontend run dev                             # :5173, proxies /api to :8000
@@ -46,17 +48,30 @@ backend/app/
   main.py            FastAPI app, lifespan (init_db), /api/health, SPA serving
   config.py          paths, env vars, git-ignored .env loading (skipped under pytest)
   schemas.py         ProfileWhoIAm (facts + `details` = the saved form), ProfileWhatIWant, MatchMode
-  api/               resume.py (/api/resume: parse, options, profile form get/save), profiles.py (/api/profiles)
+  api/               resume.py (/api/resume: parse, options, profile form get/save), profiles.py (/api/profiles),
+                     jobs.py (/api/companies: directory, selection, custom careers URL; /api/jobs: search, detail, insights),
+                     alerts.py (/api/alerts: saved searches, new-job counts, hourly background check)
+  jobs/              models.py (JobItem, SourceSpec, Query) · http.py (client, retries, public-URL + robots checks) ·
+                     text.py (HTML→text, dates, location matching) · detect.py (careers URL → platform) ·
+                     connectors/ (ats.py: Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Amazon ·
+                     page.py: any careers page via JSON-LD or Gemini · feeds.py: government/academic RSS feeds ·
+                     boards.py: Adzuna, Jooble, Google Jobs via SerpApi) ·
+                     skills.py (skill vocabulary) · matching.py (job features, match score) ·
+                     insights.py (key points, strengths, gaps, resume tips; Gemini optional) ·
+                     logos.py (company logos, cached in data/logos) ·
+                     service.py (refresh with caching, save, search + filters, job detail) · companies.json (directory)
   resume/            text.py (PDF/DOCX/TXT → text) · sections.py (headings) · personal.py · education.py ·
                      experience.py · lists.py (exams, certs, skills, languages, publications, ...) ·
                      rules.py (rule parser) · ai.py (Gemini reading) · merge.py (AI + rules, grounding) ·
                      form.py (→ the spec's form: dropdowns, confidence, warnings) · derive.py (form → facts) ·
                      taxonomy.py (degree/exam/city lists) · parser.py (entry point) · models.py
   ai/provider.py     Gemini wrapper (returns None when no key or on failure), get_configured_api_key
-  db/                database.py, models.py (Profile, Setting only)
-backend/tests/       conftest.py (no key, temp SQLite) · test_resume_parser.py · resume_samples.py · resume_eval.py
-frontend/src/        App.tsx · api/client.ts · types/api.ts · pages/ (Welcome, ProfileFormPage) ·
-                     components/Layout.tsx · components/form/fields.tsx
+  db/                database.py, models.py (Profile, Setting, Company, ProfileCompany, JobPosting, JobInsight, SavedSearch)
+backend/tests/       conftest.py (no keys, no network, temp SQLite) · test_resume_parser.py · test_jobs.py · test_matching.py · test_insights.py · test_phase4.py ·
+                     resume_samples.py · resume_eval.py
+frontend/src/        App.tsx · api/client.ts · types/api.ts · pages/ (Welcome, ProfileFormPage, JobsPage) ·
+                     components/Layout.tsx · components/form/fields.tsx · components/jobs/ (CompanyPicker, JobDetailPanel,
+                     CompanyLogo, Filters, Match, Insights)
 ```
 
 ## Invariants: do not break these
@@ -71,6 +86,10 @@ frontend/src/        App.tsx · api/client.ts · types/api.ts · pages/ (Welcome
    `needsVerification` and shown with a Check marker.
 5. **The Gemini key is developer-only.** It comes from `GEMINI_API_KEY` (environment or `.env`). Never show it,
    mention Gemini/AI in the user-facing UI, or add an endpoint that returns or sets it. Never log it.
+6. **Job sources are read politely.** Only public job feeds and pages; an honest user agent (no browser
+   impersonation); robots.txt is respected for pages read directly; user-supplied URLs must be public
+   (no local/private addresses); a site that fails is left alone for 15 minutes. No LinkedIn/Naukri/Indeed
+   scraping. Job-board keys (`ADZUNA_*`, `JOOBLE_API_KEY`, `SERPAPI_KEY`) are developer-only, like the Gemini key.
 
 ## Conventions
 

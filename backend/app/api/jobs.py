@@ -1,0 +1,207 @@
+"""Job search endpoints.
+
+``/api/companies``: the company directory, the user's chosen companies, and custom careers pages.
+``/api/jobs``: search the chosen companies (and job boards), and open one job.
+
+Handlers are plain ``def`` so FastAPI runs them in a worker thread (they wait on other websites).
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.profiles import ensure_default_profile
+from app.db.database import get_db
+from app.db.models import Company, Profile, SavedSearch
+from app.jobs.connectors.boards import configured_boards
+from app.jobs.detect import detect_source, discover_source, guess_company_name
+from app.jobs.logos import clean_domain, get_logo
+from app.jobs.http import FetchError, make_client
+from app.jobs.models import Query as JobQuery
+from app.jobs.service import (
+    job_insights,
+    refresh_sources,
+    search_directory,
+    search_jobs,
+    select_companies,
+    selected_company_ids,
+    serialize_company,
+    unselect_company,
+    job_detail,
+)
+
+companies_router = APIRouter(prefix="/api/companies", tags=["companies"])
+jobs_router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+
+
+def _profile_id(db: Session, profile_id: int | None) -> int:
+    if profile_id is None:
+        return ensure_default_profile(db).id
+    if db.get(Profile, profile_id) is None:
+        raise HTTPException(status_code=404, detail=f"Profile {profile_id} not found")
+    return profile_id
+
+
+# --------------------------------------------------------------------------- companies
+
+
+@companies_router.get("")
+def list_companies(
+    q: str = "", limit: int = Query(40, ge=1, le=200), profile_id: int | None = None, db: Session = Depends(get_db)
+) -> list[dict[str, Any]]:
+    """Search the company directory by name (built-in companies plus ones users added)."""
+    chosen = set(selected_company_ids(db, _profile_id(db, profile_id)))
+    return [serialize_company(c, c.id in chosen) for c in search_directory(db, q, limit)]
+
+
+@companies_router.get("/selected")
+def list_selected(profile_id: int | None = None, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    ids = selected_company_ids(db, _profile_id(db, profile_id))
+    rows = db.scalars(select(Company).where(Company.id.in_(ids)).order_by(Company.name)).all() if ids else []
+    return [serialize_company(c, True) for c in rows]
+
+
+class SelectPayload(BaseModel):
+    company_ids: list[int] = Field(alias="companyIds")
+    profile_id: int | None = Field(default=None, alias="profileId")
+
+
+@companies_router.post("/selected")
+def add_selected(payload: SelectPayload, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    pid = _profile_id(db, payload.profile_id)
+    select_companies(db, pid, payload.company_ids)
+    return list_selected(pid, db)
+
+
+@companies_router.delete("/selected/{company_id}")
+def remove_selected(company_id: int, profile_id: int | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
+    unselect_company(db, _profile_id(db, profile_id), company_id)
+    return {"removed": True, "companyId": company_id}
+
+
+@companies_router.get("/{company_id}/logo", include_in_schema=False)
+def company_logo(company_id: int, db: Session = Depends(get_db)) -> FileResponse:
+    """The company's logo (from its own website, cached). 404 when it has none; the UI then shows initials."""
+    company = db.get(Company, company_id)
+    path = get_logo(company.domain) if company is not None else None
+    if path is None:
+        raise HTTPException(status_code=404, detail="No logo")
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
+
+
+class CustomPayload(BaseModel):
+    url: str
+    name: str | None = None
+    profile_id: int | None = Field(default=None, alias="profileId")
+
+
+@companies_router.post("/custom")
+def add_custom(payload: CustomPayload, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Add a company from its careers page link. The hiring platform behind it is detected automatically,
+    the company is added to the user's list, and its jobs are read once to check the link works."""
+    pid = _profile_id(db, payload.profile_id)
+    url = payload.url.strip()
+    if not url:
+        raise HTTPException(status_code=400, detail="Please paste the link of a careers page.")
+    try:
+        with make_client() as client:
+            spec, title = discover_source(client, url)
+    except FetchError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    company = db.scalars(select(Company).where(Company.source_key == spec.key)).first()
+    if company is None:
+        name = (payload.name or "").strip() or guess_company_name(spec, url, title)
+        company = Company(
+            name=name[:200], source_key=spec.key, platform=spec.platform, params_json=json.dumps(spec.params),
+            careers_url=url if "://" in url else "https://" + url, is_builtin=False,
+            # the company's own site (for its logo), when the user pasted that rather than a job-board link
+            domain=clean_domain(url) if detect_source(url) is None else None,
+        )
+        db.add(company)
+        db.commit()
+    elif payload.name and payload.name.strip() and not company.is_builtin:
+        company.name = payload.name.strip()[:200]
+    select_companies(db, pid, [company.id])
+    status = refresh_sources(db, [company], [], JobQuery(), force=company.status != "ok")
+    db.refresh(company)
+    return {"company": serialize_company(company, True), "status": status[0] if status else None}
+
+
+# --------------------------------------------------------------------------- jobs
+
+
+class SearchPayload(BaseModel):
+    keywords: str = ""
+    location: str = ""
+    remote_only: bool = Field(default=False, alias="remoteOnly")
+    company_ids: list[int] | None = Field(default=None, alias="companyIds")
+    include_job_boards: bool = Field(default=True, alias="includeJobBoards")
+    refresh: bool = False
+    limit: int = Field(default=50, ge=1, le=200)
+    offset: int = Field(default=0, ge=0)
+    profile_id: int | None = Field(default=None, alias="profileId")
+    job_types: list[str] | None = Field(default=None, alias="jobTypes")
+    experience: list[str] | None = None
+    posted_within_days: int | None = Field(default=None, alias="postedWithinDays", ge=1, le=365)
+    salary_only: bool = Field(default=False, alias="salaryOnly")
+    industries: list[str] | None = None
+    only_company_ids: list[int] | None = Field(default=None, alias="onlyCompanyIds")
+    min_match: int | None = Field(default=None, alias="minMatch", ge=0, le=100)
+    sort: Literal["relevance", "match", "newest"] = "relevance"
+    alert_id: int | None = Field(default=None, alias="alertId")  # only the jobs new since the alert was last viewed
+
+    model_config = {"populate_by_name": True}
+
+
+def search_kwargs(payload: SearchPayload) -> dict[str, Any]:
+    """The search request as keyword arguments for ``search_jobs``."""
+    return dict(
+        keywords=payload.keywords, location=payload.location, remote_only=payload.remote_only,
+        company_ids=payload.company_ids, include_job_boards=payload.include_job_boards, refresh=payload.refresh,
+        limit=payload.limit, offset=payload.offset, job_types=payload.job_types, experience=payload.experience,
+        posted_within_days=payload.posted_within_days, salary_only=payload.salary_only,
+        industries=payload.industries, only_company_ids=payload.only_company_ids, min_match=payload.min_match,
+        sort=payload.sort,
+    )
+
+
+@jobs_router.get("/meta")
+def jobs_meta() -> dict[str, Any]:
+    """Whether keyword search across job boards is available on this server."""
+    return {"jobBoards": bool(configured_boards())}
+
+
+@jobs_router.post("/search")
+def search(payload: SearchPayload, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Refresh the chosen companies' jobs when they are out of date, then search them."""
+    pid = _profile_id(db, payload.profile_id)
+    new_since = None
+    if payload.alert_id is not None:
+        alert = db.get(SavedSearch, payload.alert_id)
+        if alert is None or alert.profile_id != pid:
+            raise HTTPException(status_code=404, detail="Alert not found")
+        new_since = alert.last_viewed_at
+    return search_jobs(db, pid, **search_kwargs(payload), new_since=new_since)
+
+
+@jobs_router.get("/{job_id}/insights")
+def get_job_insights(job_id: int, profile_id: int | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
+    out = job_insights(db, job_id, _profile_id(db, profile_id))
+    if out is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return out
+
+
+@jobs_router.get("/{job_id}")
+def get_job(job_id: int, profile_id: int | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
+    out = job_detail(db, job_id, _profile_id(db, profile_id))
+    if out is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return out

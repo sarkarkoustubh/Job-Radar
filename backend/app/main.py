@@ -1,7 +1,9 @@
-"""FastAPI application entrypoint: resume parsing and the candidate profile form."""
+"""FastAPI application entrypoint: resume parsing, the candidate profile form, and job search."""
 
 from __future__ import annotations
 
+import sys
+import threading
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -12,21 +14,34 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
 from app.ai.provider import get_configured_api_key, get_provider
-from app.api import profiles_router, resume_router
+from app.api import alerts_router, companies_router, jobs_router, profiles_router, resume_router
+from app.api.alerts import start_alert_checker
 from app.config import FRONTEND_DIST_DIR, ensure_data_dirs
+from app.db import database
 from app.db.database import get_db, init_db
+from app.jobs.logos import warm_logo_cache
+from app.jobs.service import load_directory, seed_directory
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     ensure_data_dirs()
     init_db()
+    with database.SessionLocal() as db:
+        seed_directory(db)
+    if "pytest" not in sys.modules:  # fetch company logos in the background (tests stay offline)
+        domains = [row["domain"] for row in load_directory() if row.get("domain")]
+        threading.Thread(target=warm_logo_cache, args=(domains,), daemon=True, name="logo-cache").start()
+    stop = threading.Event()
+    if "pytest" not in sys.modules:  # re-run saved searches (job alerts) every hour while the app is open
+        start_alert_checker(stop)
     yield
+    stop.set()
 
 
 app = FastAPI(
     title="Job Radar API",
-    description="Resume parser and candidate profile form: upload a resume or fill the form by hand.",
+    description="Build a candidate profile from a resume or by hand, then search jobs across companies and job boards.",
     version="2.0.0",
     lifespan=lifespan,
 )
@@ -48,6 +63,9 @@ def health_check(db: Session = Depends(get_db)) -> dict[str, Any]:
 
 app.include_router(resume_router)
 app.include_router(profiles_router)
+app.include_router(companies_router)
+app.include_router(jobs_router)
+app.include_router(alerts_router)
 
 
 # Serve built React SPA (`frontend/dist`) when present, with SPA client-side route fallback

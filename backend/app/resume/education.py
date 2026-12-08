@@ -277,6 +277,19 @@ def _is_place(name: str) -> bool:
     return low in CITY_TO_STATE or low in {s.lower() for s in INDIAN_STATES} or low in {"india", "remote"}
 
 
+def _short_year_range(blob: str) -> tuple[int | None, int | None, bool] | None:
+    """Years from ranges written with two-digit years, like "Aug'18 - May'22" or "06/18 - 05/22"."""
+    from app.resume.experience import find_date_range
+
+    rng = find_date_range(blob)
+    if not rng:
+        return None
+    _m, start, end, current = rng
+    s = int(start[:4]) if start else None
+    e = int(end[:4]) if end else None
+    return (s, e, current) if s or e else None
+
+
 def _years_and_status(lines: list[str]) -> tuple[int | None, int | None, str | None]:
     blob = " ".join(lines)
     years = [int(y) for y in _YEAR_RE.findall(blob)]
@@ -292,6 +305,9 @@ def _years_and_status(lines: list[str]) -> tuple[int | None, int | None, str | N
                 start, end = None, (max(years) if years else None)
         else:
             pursuing = True
+    elif not years and (alt := _short_year_range(blob)):
+        start, end, current = alt
+        pursuing = pursuing or current
     elif years:
         end = max(years)
         if len(years) >= 2:

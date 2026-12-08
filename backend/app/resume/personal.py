@@ -121,26 +121,88 @@ def extract_name(sections: Sections) -> str | None:
     return None
 
 
+_OTHERS_RE = re.compile(r"(father|mother|husband|wife|spouse|guardian|parent)'?s?\W*$", re.IGNORECASE)
+_DOB_LABEL_RE = re.compile(
+    r"(?<![a-z])(?:date\s*of\s*birth|d\s*\.?\s*o\s*\.?\s*b\b\.?|birth\s*date|birthday|born(?:\s+on)?)(?![a-z])",
+    re.IGNORECASE,
+)
+_GENDER_LABEL_RE = re.compile(r"(?<![a-z])(?:gender|sex)(?![a-z])", re.IGNORECASE)
+_SEP_ONLY_RE = re.compile(r"^[\s:\-–=|.,;]*$")
+_DMONYY_RE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?[\s\-.,/]+([A-Za-z]{3,9})\.?[\s\-.,/']+(\d{2})(?!\d)")
+
+
+def _date_to_iso(raw: str) -> str | None:
+    """A plausible birth date in ``raw`` as YYYY-MM-DD, else None."""
+    from datetime import date
+
+    from app.utils.dates import _MONTH_MAP
+
+    text = re.sub(r"\s*([/\-.])\s*", r"\1", raw)
+    candidates: list[str | None] = [normalize_date_str(text)]
+    m = _DMONYY_RE.search(text)
+    if m and m.group(2).lower()[:3] in _MONTH_MAP:
+        yy = int(m.group(3))
+        year = 2000 + yy if yy <= date.today().year % 100 - 10 else 1900 + yy
+        candidates.append(f"{year}-{_MONTH_MAP[m.group(2).lower()[:3]]:02d}-{int(m.group(1)):02d}")
+    for c in candidates:
+        if not c or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", c):
+            continue
+        try:
+            d = date.fromisoformat(c)
+        except ValueError:
+            continue
+        if 1940 <= d.year <= date.today().year - 10:
+            return c
+    return None
+
+
+def _following(lines: list[str], i: int, rest: str, max_len: int) -> list[str]:
+    """Text after a label, then (when the label stands alone, as in tables) the next few short lines."""
+    out = [rest]
+    if _SEP_ONLY_RE.match(rest):
+        out += [ln for ln in lines[i + 1 : i + 4] if len(ln.strip()) <= max_len]
+    return out
+
+
 def extract_dob(lines: list[str]) -> str | None:
-    raw = _label_value(lines, r"date\s+of\s+birth|d\.?\s*o\.?\s*b\.?|birth\s*date|born\s+on|dob")
-    if not raw:
-        return None
-    raw = re.split(r"\s{2,}|\(|;", raw)[0]
-    norm = normalize_date_str(raw)
-    return norm if norm and re.fullmatch(r"\d{4}-\d{2}-\d{2}", norm) else None
+    for i, ln in enumerate(lines):
+        for m in _DOB_LABEL_RE.finditer(ln):
+            if _OTHERS_RE.search(ln[: m.start()]):
+                continue
+            for cand in _following(lines, i, ln[m.end():], 40):
+                iso = _date_to_iso(cand)
+                if iso:
+                    return iso
+    return None
+
+
+def _gender_word(text: str) -> str | None:
+    low = text.strip(" \t:-–=|.,;()").lower()
+    if re.match(r"(?:female|woman|f)(?![a-z])", low):
+        return "Female"
+    if re.match(r"(?:male|man|m)(?![a-z.])", low):
+        return "Male"
+    if re.match(r"(?:other|others|transgender|trans|non[\s\-]?binary|third\s+gender)(?![a-z])", low):
+        return "Other"
+    return None
 
 
 def extract_gender(lines: list[str]) -> str | None:
-    raw = _label_value(lines, r"gender|sex")
-    if not raw:
-        return None
-    low = raw.lower()
-    if low.startswith(("f", "woman")):
-        return "Female"
-    if low.startswith(("m", "man")):
-        return "Male"
-    if low.startswith(("o", "trans", "non")):
-        return "Other"
+    for i, ln in enumerate(lines):
+        for m in _GENDER_LABEL_RE.finditer(ln):
+            for cand in _following(lines, i, ln[m.end():], 25):
+                g = _gender_word(cand)
+                if g:
+                    return g
+    # No label: a short personal-details line such as "Male | 25 years | Indian" or "Female, Unmarried"
+    for ln in lines:
+        if len(ln) > 60 or len(ln.split()) > 8:
+            continue
+        if re.search(r"\b(?:only|students?|candidates?|ratio|hostel|team|led|workers?|employees?)\b", ln, re.IGNORECASE):
+            continue
+        m = re.search(r"(?<![a-z/\-])(female|male)(?![a-z/\-])", ln, re.IGNORECASE)
+        if m:
+            return "Female" if m.group(1).lower() == "female" else "Male"
     return None
 
 

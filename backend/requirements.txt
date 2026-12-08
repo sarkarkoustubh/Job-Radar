@@ -6,3 +6,4 @@ pymupdf>=1.25
 python-multipart>=0.0.18
 python-docx>=1.1
 google-genai>=1.0
+httpx>=0.28

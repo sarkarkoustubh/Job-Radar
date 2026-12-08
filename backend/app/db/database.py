@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import DATABASE_URL, ensure_data_dirs
@@ -70,3 +70,27 @@ def init_db(target_engine: Engine | None = None) -> None:
     import app.db.models  # noqa: F401
 
     Base.metadata.create_all(bind=bind_engine)
+    add_missing_columns(bind_engine)
+
+
+def add_missing_columns(bind_engine: Engine) -> list[str]:
+    """Add model columns that an existing table lacks (nullable columns only; nothing is dropped or changed).
+
+    ``create_all`` creates new tables but never alters existing ones, so a column added to a model later
+    would otherwise be missing from older databases.
+    """
+    added: list[str] = []
+    insp = inspect(bind_engine)
+    existing_tables = set(insp.get_table_names())
+    with bind_engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if table.name not in existing_tables:
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in have or not col.nullable:
+                    continue
+                coltype = col.type.compile(dialect=bind_engine.dialect)
+                conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {coltype}'))
+                added.append(f"{table.name}.{col.name}")
+    return added

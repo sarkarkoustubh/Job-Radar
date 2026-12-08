@@ -41,7 +41,8 @@ DATABASE_URL: str = os.environ.get(
     "JOB_RADAR_DATABASE_URL", f"sqlite:///{DB_PATH.as_posix()}"
 )
 
-DEFAULT_GEMINI_MODEL: str = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+# Free-tier model (no charge while the Google project has no billing account linked).
+DEFAULT_GEMINI_MODEL: str = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
 
 
 def ensure_data_dirs(data_dir: Path | None = None) -> Path:

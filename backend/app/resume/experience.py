@@ -18,16 +18,25 @@ _MONTHS = {
 _MON = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
 _DATE = (
     rf"(?:\d{{1,2}}[/\-.]\d{{1,2}}[/\-.](?:19|20)\d{{2}}"  # 01/06/2019
-    rf"|\d{{1,2}}(?:st|nd|rd|th)?\s+{_MON}\.?,?\s+(?:19|20)\d{{2}}"  # 12 March 2019
-    rf"|{_MON}\.?,?\s*(?:'\d{{2}}|(?:19|20)\d{{2}})"  # Mar 2019, March, 2019, Jan '19
+    rf"|\d{{1,2}}(?:st|nd|rd|th)?[\s\-]+{_MON}\.?,?[\s\-]+(?:19|20)\d{{2}}"  # 12 March 2019, 12-Mar-2019
+    rf"|{_MON}\.?[\s,\-'’]*(?:19|20)\d{{2}}"  # Mar 2019, March, 2019, Jan-2020, January'2020
+    rf"|{_MON}\.?[\s\-]*['’]\d{{2}}(?!\d)"  # Jan '19, Jun'21
+    rf"|{_MON}\.?[\s\-]\d{{2}}(?![\d:])(?!\s*,?\s*(?:19|20)\d{{2}})"  # Jun 19, Jun-19 (not "May 12, 2019")
     rf"|\d{{1,2}}[/\-.](?:19|20)\d{{2}}"  # 06/2019
     rf"|(?:19|20)\d{{2}}[/\-.]\d{{1,2}}(?![\d/\-.])"  # 2019-06
+    rf"|(?<![\d.])(?:0?[1-9]|1[0-2])/\d{{2}}(?![\d/.])"  # 06/19
     rf"|(?:19|20)\d{{2}})"  # 2019
 )
-_OPEN_END = r"present|current(?:ly)?|now|today|till\s+(?:date|now)|to\s+date|date|ongoing|continuing|working|onwards"
-_RANGE_RE = re.compile(
-    rf"(?P<s>{_DATE})\s*(?:-|–|—|to|till|until|through)\s*(?P<e>{_DATE}|{_OPEN_END})", _I
+_OPEN_END = (
+    r"present|current(?:ly)?|now|today|till\s+(?:date|now)|to\s+date|date|ongoing|continuing|working|onwards"
+    r"|running|pursuing|tbd"
 )
+_RANGE_SEP = r"(?:-+>?|–|—|−|→|⟶|~|to|till|until|through|upto|up\s+to)"
+_RANGE_RE = re.compile(
+    rf"(?P<s>{_DATE})\s*{_RANGE_SEP}\s*(?P<e>{_DATE}|(?:{_OPEN_END})\b)", _I
+)
+# "2019 - 21", "2016-20": a full year then a two-digit year
+_YY_RANGE_RE = re.compile(r"(?<![\d/.\-])(?P<s>(?:19|20)\d{2})\s*(?:-|–|—|to)\s*(?P<e>\d{2})(?![\d/.%]|\s*(?:%|cgpa|gpa))", _I)
 _SINCE_RE = re.compile(rf"\b(?:since|from)\s+(?P<s>{_DATE})(?:\s*(?:onwards|till\s+date|to\s+date|-\s*present))?", _I)
 
 _ORG_RE = re.compile(
@@ -88,18 +97,23 @@ _STATED_TOTAL_RE = re.compile(
 )
 
 
+def _year(y: str) -> int:
+    yr = int(y)
+    if yr >= 100:
+        return yr
+    return 2000 + yr if yr <= (date.today().year % 100) + 5 else 1900 + yr
+
+
 def parse_date_token(tok: str) -> tuple[int, int | None] | None:
-    """'Mar 2019' -> (2019, 3); '06/2019' -> (2019, 6); '2019' -> (2019, None)."""
+    """'Mar 2019' -> (2019, 3); '06/2019' -> (2019, 6); "Jun'21" -> (2021, 6); '2019' -> (2019, None)."""
     t = tok.strip().lower().replace(",", " ")
     m = re.fullmatch(r"(\d{1,2})[/\-.](\d{1,2})[/\-.]((?:19|20)\d{2})", t)
     if m:
         month = int(m.group(2))
         return (int(m.group(3)), month if 1 <= month <= 12 else None)
-    m = re.search(r"([a-z]{3,9})\.?\s*'?(\d{2,4})", t)
+    m = re.search(r"([a-z]{3,9})\.?[\s\-'’]*(\d{2,4})(?!\d)", t)
     if m and m.group(1)[:3] in _MONTHS:
-        yr = int(m.group(2))
-        yr = yr if yr > 100 else 2000 + yr
-        return (yr, _MONTHS[m.group(1)[:3]])
+        return (_year(m.group(2)), _MONTHS[m.group(1)[:3]])
     m = re.fullmatch(r"(\d{1,2})[/\-.]((?:19|20)\d{2})", t)
     if m:
         month = int(m.group(1))
@@ -108,6 +122,10 @@ def parse_date_token(tok: str) -> tuple[int, int | None] | None:
     if m:
         month = int(m.group(2))
         return (int(m.group(1)), month if 1 <= month <= 12 else None)
+    m = re.fullmatch(r"(\d{1,2})/(\d{2})", t)
+    if m:
+        month = int(m.group(1))
+        return (_year(m.group(2)), month if 1 <= month <= 12 else None)
     m = re.search(r"((?:19|20)\d{2})", t)
     return (int(m.group(1)), None) if m else None
 
@@ -120,11 +138,17 @@ def _fmt(d: tuple[int, int | None] | None) -> str | None:
 
 def find_date_range(line: str) -> tuple[re.Match[str], str | None, str | None, bool] | None:
     """Return (match, start YYYY-MM, end YYYY-MM or None, is_current) for a date range in ``line``."""
+    yy = _YY_RANGE_RE.search(line)
+    if yy:
+        start_y = int(yy.group("s"))
+        end_y = start_y // 100 * 100 + int(yy.group("e"))
+        if 0 < end_y - start_y <= 10:
+            return yy, str(start_y), str(end_y), False
     m = _RANGE_RE.search(line)
     if m:
         start = parse_date_token(m.group("s"))
         end_raw = m.group("e")
-        if re.fullmatch(_OPEN_END, end_raw.strip(), _I):
+        if re.fullmatch(rf"(?:{_OPEN_END})", end_raw.strip(), _I):
             return m, _fmt(start), None, True
         end = parse_date_token(end_raw)
         if start and end and (end[0] < start[0] or end[0] - start[0] > 45):

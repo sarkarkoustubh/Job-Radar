@@ -4,6 +4,9 @@ Build your candidate profile in two ways: **upload your resume** and let the par
 **fill it manually**. Every field read from the resume stays editable, and uncertain values are marked
 for you to check before saving.
 
+Then **find jobs**: pick companies from the built-in directory (or paste any company's careers page) and
+search their current openings in one place, with full job descriptions.
+
 The parser works for any field (engineering, science, arts, commerce, law, medicine, nursing,
 teaching, design, trades, ...) and reads PDF (including two-column layouts), DOCX (including tables),
 TXT, and, with a Gemini key, scanned resumes and photos.
@@ -12,6 +15,7 @@ It runs on your machine: a FastAPI backend with SQLite, and a React web UI. A Ge
 optional; the built-in parser works offline.
 
 > More: [docs/RESUME_PARSER.md](docs/RESUME_PARSER.md) (how parsing works, API, accuracy) ·
+> [docs/JOB_SEARCH.md](docs/JOB_SEARCH.md) (job sources, careers-page detection, search) ·
 > [docs/PROFILE_FIELDS_SPEC.md](docs/PROFILE_FIELDS_SPEC.md) (the form fields) ·
 > [docs/DESIGN.md](docs/DESIGN.md) (UI) · [CLAUDE.md](CLAUDE.md) (contributor guide)
 
@@ -24,21 +28,22 @@ Job-Radar/
 ├── backend/
 │   ├── app/
 │   │   ├── resume/        # the resume parser: text extraction, rules, Gemini reading, merge, form mapping
+│   │   ├── jobs/          # job search: company directory, job-source connectors, careers-page detection
 │   │   ├── ai/            # Gemini provider (returns None when no key or on failure)
-│   │   ├── api/           # FastAPI routers: resume, profiles
-│   │   ├── db/            # SQLAlchemy models (profiles, settings), engine/session
+│   │   ├── api/           # FastAPI routers: resume, profiles, companies, jobs
+│   │   ├── db/            # SQLAlchemy models (profiles, settings, companies, job postings), engine/session
 │   │   ├── utils/         # date parsing
 │   │   ├── config.py      # paths, env vars, .env loading
 │   │   ├── schemas.py     # profile facts and preferences
 │   │   └── main.py        # FastAPI app (also serves the built UI)
-│   ├── tests/             # pytest: parser accuracy (14 sample resumes), form mapping, API
+│   ├── tests/             # pytest: parser accuracy (14 sample resumes), form mapping, job sources, API
 │   ├── requirements.txt
 │   └── requirements-dev.txt
-├── frontend/              # React 19 + TypeScript + Vite + Tailwind: Welcome page, Profile form
-├── docs/                  # RESUME_PARSER, PROFILE_FIELDS_SPEC, DESIGN
+├── frontend/              # React 19 + TypeScript + Vite + Tailwind: Welcome, Profile form, Find Jobs
+├── docs/                  # RESUME_PARSER, JOB_SEARCH, PROFILE_FIELDS_SPEC, DESIGN
 ├── scripts/               # setup.bat, start_job_radar.bat / .ps1
 ├── data/                  # runtime only (git-ignored): job_radar.db
-├── .env.example           # copy to .env for GEMINI_API_KEY
+├── .env.example           # copy to .env for GEMINI_API_KEY (and optional job-board keys)
 └── pytest.ini
 ```
 
@@ -94,7 +99,7 @@ npm.cmd --prefix frontend run dev    # http://localhost:5173
 | Setting | Where | Default |
 |---|---|---|
 | Gemini API key | `GEMINI_API_KEY` in `.env` (copy `.env.example`) | none (built-in parser only) |
-| Gemini model | `GEMINI_MODEL` in `.env` | `gemini-2.5-flash` |
+| Gemini model | `GEMINI_MODEL` in `.env` | `gemini-3.1-flash-lite` (free tier) |
 | Data folder | `JOB_RADAR_DATA_DIR` | `./data` |
 | Database | `JOB_RADAR_DB_PATH` / `JOB_RADAR_DATABASE_URL` | `<data>/job_radar.db` |
 

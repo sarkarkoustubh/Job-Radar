@@ -274,3 +274,63 @@ def test_api_parse_rejects_bad_files(api_client: TestClient) -> None:
     assert legacy.status_code == 400
     options = api_client.get("/api/resume/options").json()
     assert "B.Tech" in options["degrees"] and "Academia" in options["sectors"]
+
+
+# ---------------------------------------------------------------------------
+# Real-world formats for date of birth, gender and date ranges
+# ---------------------------------------------------------------------------
+
+_HEAD = "Rahul Sharma\nrahul@example.com | 9876543210\n"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Date of Birth: 12/03/1998", "DOB 12.03.1998", "D.O.B : 12th March, 1998", "Date of Birth\n12-03-1998",
+        "Date of Birth | 12 March 1998", "Date of Birth: 12-Mar-98", "Born on 12 March 1998",
+        "Birthday: March 12, 1998", "Date of Birth : 12 / 03 / 1998", "DOB: 1998-03-12", "DOB: 12.3.98",
+    ],
+)
+def test_dob_formats(line: str) -> None:
+    assert parse_resume_text_rules(_HEAD + "Personal Details\n" + line + "\n").personal.dob == "1998-03-12"
+
+
+@pytest.mark.parametrize(
+    ("line", "want"),
+    [
+        ("Gender: Male", "Male"), ("Sex : F", "Female"), ("Gender\nFemale", "Female"), ("Gender | Male", "Male"),
+        ("Gender Male", "Male"), ("Male | 25 years | Indian", "Male"), ("Nationality: Indian, Gender: Female", "Female"),
+        ("Female, Unmarried", "Female"),
+    ],
+)
+def test_gender_formats(line: str, want: str) -> None:
+    assert parse_resume_text_rules(_HEAD + "Personal Details\n" + line + "\n").personal.gender == want
+
+
+def test_dob_and_gender_not_invented() -> None:
+    text = _HEAD + (
+        "Summary\nBorn and raised in Pune.\nProjects\nBuilt a male/female voice classifier\n"
+        "Mentored a team of male and female students\nPersonal Details\nFather's DOB: 01/01/1960\n"
+    )
+    p = parse_resume_text_rules(text).personal
+    assert p.dob is None and p.gender is None
+
+
+@pytest.mark.parametrize(
+    ("dates", "start", "end"),
+    [
+        ("Jan-2020 to Mar-2022", "2020-01", "2022-03"), ("01/20 - 03/22", "2020-01", "2022-03"),
+        ("Jan 2020 → Present", "2020-01", None), ("January'2020 - March'2022", "2020-01", "2022-03"),
+        ("Jan 2020 ~ Mar 2022", "2020-01", "2022-03"), ("Jun'21 – Till Date", "2021-06", None),
+        ("Jun 19 - Jul 21", "2019-06", "2021-07"), ("2019 - 21", "2019", "2021"),
+        ("15/06/2019 to 30/07/2021", "2019-06", "2021-07"), ("Since Aug 2020", "2020-08", None),
+    ],
+)
+def test_experience_date_formats(dates: str, start: str, end: str | None) -> None:
+    exp = parse_resume_text_rules(_HEAD + f"Experience\nSoftware Engineer, Infosys, {dates}\n").experience
+    assert exp and (exp[0].start_date, exp[0].end_date) == (start, end)
+
+
+def test_education_short_year_range() -> None:
+    edu = parse_resume_text_rules(_HEAD + "Education\nB.Tech in Computer Science\nIIT Delhi, Aug'18 - May'22\n").education
+    assert edu and (edu[0].start_year, edu[0].end_year) == (2018, 2022)

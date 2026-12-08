@@ -1,0 +1,95 @@
+# Job search
+
+How Job Radar finds current job openings. Code: `backend/app/jobs/`, API: `backend/app/api/jobs.py`,
+UI: `frontend/src/pages/JobsPage.tsx`.
+
+## The plan
+
+| Phase | Covers | Status |
+|---|---|---|
+| 1. Collect jobs | Company directory, multi-select, custom careers URLs with platform detection, hiring-platform connectors, job-board APIs, a basic job list and job detail | **Done** |
+| 2. Search and dashboard | Filters (experience, job type, date posted, salary, company, sector), match % for every job against the profile | **Done** |
+| 3. Job detail analysis | Short summary of the description, strengths, gaps, resume tips (Gemini, on click, cached) | **Done** |
+| 4. Extras | Government job sources (from the old scanner), Google Jobs results via a paid API, new-job alerts | **Done** |
+
+## How it works
+
+1. The user picks companies: from the built-in directory (`companies.json`, 67 companies, each checked
+   against its live feed) or by pasting any careers page link.
+2. A search refreshes the chosen companies whose cached jobs are out of date, in parallel, then searches
+   the stored jobs (keywords in title/department/description, location with city aliases, remote).
+3. Opening a job loads its full description; for platforms whose list has no description
+   (SmartRecruiters, Workday, careers pages) it is fetched the first time and saved.
+
+Jobs are stored in `job_postings`, companies in `companies`, the user's picks in `profile_companies`.
+
+## Sources
+
+| Source | How | Cache |
+|---|---|---|
+| Greenhouse, Lever, Ashby | Public job-board APIs; the whole list in one call | 6 h; closed jobs are removed |
+| SmartRecruiters, Workday, Amazon | Public search APIs, searched with the user's keywords (first pages only) | 2 h per search |
+| Any other careers page | schema.org `JobPosting` data in the page; else Gemini lists the jobs (every job must link to a URL on the page) | 6 h |
+| FreeJobAlert, SarkariResult, IndGovtJobs (government), FacultyTick (academic) | Their public RSS/Atom feeds of the latest posts; results, admit cards, answer keys and roundup pages are skipped | 2 h; a job that drops out of the feed is kept until its last date to apply passes (or 21 days unseen) |
+| Adzuna, Jooble (optional) | Job-board search APIs across many companies; need free developer keys in `.env` | 2 h per search |
+| Google Jobs (optional) | Google's job results through SerpApi (paid, small free plan); `SERPAPI_KEY` in `.env`; 2 SerpApi searches per search | 2 h per search |
+
+A site that fails (often Workday rate limits) is left alone for 15 minutes; its cached jobs still show.
+
+### Careers URL detection (`detect.py`)
+
+- The link itself is on a platform: `boards.greenhouse.io/x`, `jobs.lever.co/x`, `jobs.ashbyhq.com/x`,
+  `careers.smartrecruiters.com/x`, `x.wd5.myworkdayjobs.com/Site`, `amazon.jobs`.
+- Else the page is read and a platform link embedded in it is used (e.g. razorpay.com/jobs embeds Greenhouse).
+- Else the page itself is read.
+
+## Match score (Phase 2)
+
+`jobs/skills.py` finds known skills (about 180, with aliases) in job text and the profile. `jobs/matching.py`
+turns a job into features (skills asked, nice-to-have, "X, Y or similar" groups, years, degree, job type),
+stored in `job_postings.features_json` and recomputed when the text or `FEATURES_VERSION` changes.
+The score (0-100) weighs skills 45, role/title 20, experience 20, education 10, location 5. Few skills
+found means the skills part counts less. A job with no description (title only) is capped at 60 and
+marked "est." in the UI. Labels: Strong >= 75, Good >= 55, Fair >= 35, else Low. The result lists matched
+skills (strengths), missing skills (gaps), missing nice-to-haves and short notes.
+
+## Job insights (Phase 3)
+
+`GET /api/jobs/{id}/insights` (called by the job panel after the description has loaded) returns a
+summary, key points by section (what you will do, requirements, nice to have, perks), and for a filled
+profile: strengths, gaps with a suggestion each, resume tips and keywords. `jobs/insights.py`:
+
+- Rules always work: the description is split at its headings, legal boilerplate (equal opportunity,
+  accommodation, privacy) is dropped, and the advice comes from the match result.
+- With a Gemini key, Gemini writes the summary and advice from the description and the profile
+  (name, contact details and birth date are never sent). Keywords must appear in the job text; any
+  part it leaves out keeps the rule value. After a failed call, rules only for 10 minutes.
+- Cached in `job_insights` per job and profile; recomputed when the description, the profile, the
+  version or the Gemini availability changes. A failed Gemini result is not cached.
+
+## Government jobs and job alerts (Phase 4)
+
+- **Feeds** (`connectors/feeds.py`) are directory entries with platform `feed` (industry "Government jobs" or
+  "Academic & research"), so they are added like any company. Each post gives the hiring organisation
+  ("X (ABC) has released..."), an Indian state when named, and the **last date to apply** (`apply_by`,
+  parsed from "till 18 December 2026", "Last Date 09-12-2026", ...). Closed jobs are hidden and deleted a
+  week later. Employment News was left out: its site had an expired security certificate.
+- **Alerts** (`api/alerts.py`, table `saved_searches`): "Get alerts for this search" saves the search.
+  While the app runs, every saved search is re-run hourly (the usual caches apply). A job is new for an
+  alert when it was first found after the alert was last viewed and was not posted long before (so adding
+  a company does not flood alerts with its old jobs). The Find Jobs menu shows the total; the browser shows
+  a notification when the number grows and the tab is in the background (if the user allowed it).
+  Opening an alert shows only its new jobs; "Mark all as seen" resets the count.
+
+## Limits (honest)
+
+- **LinkedIn, Naukri, Indeed** have no public API and forbid scraping; they are not used.
+- **robots.txt is respected** for pages read directly. Some sites (Google careers, Zomato) disallow
+  automated reading, so they cannot be added as careers pages.
+- **JavaScript-only careers sites** (Microsoft, Deloitte, Flipkart, Swiggy at the time of writing) have no
+  jobs in their HTML. Reading them would need a headless browser (e.g. Playwright); not added yet.
+- Without a Gemini key, plain careers pages are read only through their structured job data.
+- Adzuna/Jooble descriptions are short snippets; the full text is on the job's own page.
+- Government feeds hold only the latest posts (SarkariResult's has 10, mostly results), and their text is a
+  summary: the full notification (PDF) is on the linked page.
+- Alerts are checked only while Job Radar is running; there are no email alerts.

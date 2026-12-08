@@ -1,4 +1,4 @@
-"""SQLAlchemy 2.0 ORM models: the candidate profile and key-value settings.
+"""SQLAlchemy 2.0 ORM models: the candidate profile, settings, and the job search tables.
 
 Columns are kept as they are in existing databases (there are no migrations).
 """
@@ -9,7 +9,7 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.database import Base
@@ -91,4 +91,107 @@ class Setting(Base):
         self.value_json = json.dumps(value, ensure_ascii=False)
 
 
-__all__ = ["Profile", "Setting", "utcnow"]
+class Company(Base):
+    """A company whose jobs can be searched: from the built-in directory or added by the user (a careers URL)."""
+
+    __tablename__ = "companies"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
+    source_key: Mapped[str] = mapped_column(String(300), nullable=False, unique=True)  # platform + board ids
+    platform: Mapped[str] = mapped_column(String(32), nullable=False)
+    params_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    careers_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    domain: Mapped[str | None] = mapped_column(String(200), nullable=True)  # company website, for its logo
+    industry: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    hq: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    is_builtin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    status: Mapped[str] = mapped_column(String(16), default="new", nullable=False)  # new | ok | error
+    status_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    job_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    fetch_state_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)  # when each search was last run
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    @property
+    def params(self) -> dict[str, str]:
+        return {str(k): str(v) for k, v in _loads_dict(self.params_json).items()}
+
+    @property
+    def fetch_state(self) -> dict[str, Any]:
+        return _loads_dict(self.fetch_state_json)
+
+    def set_fetch_state(self, value: dict[str, Any]) -> None:
+        self.fetch_state_json = json.dumps(value)
+
+
+class ProfileCompany(Base):
+    """A company the user picked for their job search."""
+
+    __tablename__ = "profile_companies"
+
+    profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True)
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class JobPosting(Base):
+    """One job opening found on a company's careers site or a job board."""
+
+    __tablename__ = "job_postings"
+    __table_args__ = (UniqueConstraint("source", "external_id", name="uq_job_source_external"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    company_id: Mapped[int | None] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), nullable=True, index=True)
+    source: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    external_id: Mapped[str] = mapped_column(String(300), nullable=False)
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    company_name: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    location: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    is_remote: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    employment_type: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    department: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    experience_level: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    salary: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    url: Mapped[str] = mapped_column(String(1000), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    detail_ref: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    features_json: Mapped[str | None] = mapped_column(Text, nullable=True)  # skills, years, degree... for matching
+    posted_at: Mapped[str | None] = mapped_column(String(10), nullable=True, index=True)
+    apply_by: Mapped[str | None] = mapped_column(String(10), nullable=True)  # last date to apply
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class JobInsight(Base):
+    """Cached key points and advice for one job and one profile (recomputed when either changes)."""
+
+    __tablename__ = "job_insights"
+
+    job_id: Mapped[int] = mapped_column(ForeignKey("job_postings.id", ondelete="CASCADE"), primary_key=True)
+    profile_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    cache_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    data_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class SavedSearch(Base):
+    """A search the user saved as an alert: new jobs matching it are counted and shown."""
+
+    __tablename__ = "saved_searches"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    search_json: Mapped[str] = mapped_column(Text, nullable=False)  # the search request (camelCase)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    last_viewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def search(self) -> dict[str, Any]:
+        return _loads_dict(self.search_json)
+
+
+__all__ = ["Company", "JobInsight", "JobPosting", "Profile", "ProfileCompany", "SavedSearch", "Setting", "utcnow"]

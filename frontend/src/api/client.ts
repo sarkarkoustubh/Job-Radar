@@ -1,6 +1,13 @@
 import type {
+  AddCustomCompanyResponse,
+  Company,
   FormOptions,
   HealthStatus,
+  JobDetail,
+  JobAlert,
+  JobInsights,
+  JobSearchRequest,
+  JobSearchResponse,
   ProfileForm,
   ProfileSummary,
   ResumeParseResult,
@@ -62,4 +69,42 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(form),
     }),
+
+  // Job search
+  listCompanies: (q = '', limit = 40) =>
+    request<Company[]>(`/companies?${new URLSearchParams({ q, limit: String(limit) })}`),
+
+  selectedCompanies: () => request<Company[]>('/companies/selected'),
+
+  addCompanies: (companyIds: number[]) =>
+    request<Company[]>('/companies/selected', { method: 'POST', body: JSON.stringify({ companyIds }) }),
+
+  removeCompany: (companyId: number) =>
+    request<{ removed: boolean }>(`/companies/selected/${companyId}`, { method: 'DELETE' }),
+
+  addCustomCompany: (url: string, name?: string) =>
+    request<AddCustomCompanyResponse>('/companies/custom', {
+      method: 'POST',
+      body: JSON.stringify({ url, name: name || null }),
+    }),
+
+  jobsMeta: () => request<{ jobBoards: boolean }>('/jobs/meta'),
+
+  searchJobs: (payload: JobSearchRequest) =>
+    request<JobSearchResponse>('/jobs/search', { method: 'POST', body: JSON.stringify(payload) }),
+
+  getJob: (jobId: number) => request<JobDetail>(`/jobs/${jobId}`),
+
+  getJobInsights: (jobId: number) => request<JobInsights>(`/jobs/${jobId}/insights`),
+
+  listAlerts: () => request<JobAlert[]>('/alerts'),
+
+  alertsSummary: () => request<{ alerts: number; newCount: number }>('/alerts/summary'),
+
+  createAlert: (search: JobSearchRequest, name?: string) =>
+    request<JobAlert>('/alerts', { method: 'POST', body: JSON.stringify({ search, name: name || null }) }),
+
+  markAlertSeen: (id: number) => request<JobAlert>(`/alerts/${id}/seen`, { method: 'POST' }),
+
+  deleteAlert: (id: number) => request<{ deleted: number }>(`/alerts/${id}`, { method: 'DELETE' }),
 }

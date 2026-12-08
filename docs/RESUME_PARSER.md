@@ -63,6 +63,17 @@ the key or any mention of AI. Every AI
 call goes through `app/ai/provider.py`, which returns `None` on any failure, and the parser then falls back to
 the rules.
 
+### Staying on the free tier
+
+- The default model is `gemini-3.1-flash-lite`, listed as "Free of charge" on the
+  [pricing page](https://ai.google.dev/gemini-api/docs/pricing). Only switch `GEMINI_MODEL` to another
+  model marked free there.
+- The cost depends on the key's Google project, not on the model alone. A key stays free as long as no
+  billing account is linked to its project. With no billing account, going over the free limits only
+  makes requests fail, and the parser falls back to the rules. You are never charged.
+- On the free tier, Google may use the prompts (the resume text) to improve its products. For real users'
+  resumes, consider this before turning the key on.
+
 ## Accuracy
 
 `backend/tests/resume_samples.py` holds 14 resumes from different fields (teaching, software,
