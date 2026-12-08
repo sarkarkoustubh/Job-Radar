@@ -107,7 +107,8 @@
   "bestFor": "Entry-level and fresher hiring",
   "reliability": "Medium",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "broken"
  },
  {
   "name": "Naukri Campus",
@@ -227,7 +228,8 @@
   "bestFor": "Life-science research jobs, faculty and postdoc posts in India",
   "reliability": "High",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "blocked"
  },
  {
   "name": "National Career Service (Ministry of Labour & Employment)",
@@ -247,7 +249,8 @@
   "bestFor": "Weekly digest of government vacancies across India",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "down"
  },
  {
   "name": "National Portal of India, employment section",
@@ -297,7 +300,8 @@
   "bestFor": "NTPC, Group D, ALP, JE and other railway posts",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "down"
  },
  {
   "name": "National Testing Agency",
@@ -317,7 +321,10 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "alsoAt": [
+   "sbi.bank.in"
+  ]
  },
  {
   "name": "Reserve Bank of India",
@@ -327,7 +334,8 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "blocked"
  },
  {
   "name": "NABARD",
@@ -367,7 +375,8 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "login"
  },
  {
   "name": "Indian Navy",
@@ -377,7 +386,8 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "down"
  },
  {
   "name": "Indian Air Force Agniveer (Vayu)",
@@ -387,7 +397,8 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "down"
  },
  {
   "name": "Indian Air Force officers (AFCAT)",
@@ -397,7 +408,8 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "down"
  },
  {
   "name": "Indian Coast Guard",
@@ -427,7 +439,10 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "alsoAt": [
+   "rac.gov.in"
+  ]
  },
  {
   "name": "CSIR and its labs",
@@ -467,7 +482,15 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "alsoAt": [
+   "bhel.in",
+   "ntpc.co.in",
+   "ongcindia.com",
+   "powergrid.in",
+   "coalindia.in",
+   "bel-india.in"
+  ]
  },
  {
   "name": "Kendriya Vidyalaya Sangathan",
@@ -477,7 +500,10 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "alsoAt": [
+   "kvs.gov.in"
+  ]
  },
  {
   "name": "Navodaya Vidyalaya Samiti",
@@ -497,7 +523,10 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "alsoAt": [
+   "aiims.edu"
+  ]
  },
  {
   "name": "ESIC",
@@ -557,7 +586,10 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "alsoAt": [
+   "mppsc.mp.gov.in"
+  ]
  },
  {
   "name": "TPSC (Tripura)",
@@ -567,7 +599,10 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "alsoAt": [
+   "tpsc.tripura.gov.in"
+  ]
  },
  {
   "name": "APPSC (Andhra Pradesh)",
@@ -607,7 +642,8 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "down"
  },
  {
   "name": "BPSC (Bihar)",
@@ -617,7 +653,10 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "alsoAt": [
+   "bpsc.bihar.gov.in"
+  ]
  },
  {
   "name": "RPSC (Rajasthan)",
@@ -637,7 +676,8 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "down"
  },
  {
   "name": "Kerala PSC (Kerala)",
@@ -797,7 +837,8 @@
   "bestFor": "Aggregator in 60+ countries (Job Radar already uses its API)",
   "reliability": "Medium",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "key"
  },
  {
   "name": "Adzuna",
@@ -807,7 +848,8 @@
   "bestFor": "Aggregator with salary data (Job Radar already uses its API)",
   "reliability": "High",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "key"
  },
  {
   "name": "Careerjet",
@@ -817,7 +859,8 @@
   "bestFor": "Aggregator in many countries",
   "reliability": "Medium",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "key"
  },
  {
   "name": "Talent.com",
@@ -847,7 +890,8 @@
   "bestFor": "Every listing is hand-checked; job seekers pay a subscription",
   "reliability": "High",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "login"
  },
  {
   "name": "Remotive",
@@ -917,7 +961,8 @@
   "bestFor": "Jobs at YC-funded startups",
   "reliability": "High",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "login"
  },
  {
   "name": "Hacker News \"Who is hiring?\"",
@@ -977,7 +1022,8 @@
   "bestFor": "Vetted network; fewer than 3% of applicants accepted (Toptal's figure)",
   "reliability": "High",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "login"
  },
  {
   "name": "Contra",
@@ -987,7 +1033,8 @@
   "bestFor": "0% commission for freelancers; smaller market",
   "reliability": "Medium",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "login"
  },
  {
   "name": "PeoplePerHour",
@@ -1007,7 +1054,8 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": "https://www.usajobs.gov/Search/Results?k={q}&l={l}",
-  "terms": null
+  "terms": null,
+  "access": "key"
  },
  {
   "name": "Civil Service Jobs (United Kingdom)",
@@ -1057,7 +1105,8 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "robots"
  },
  {
   "name": "APSjobs (federal public service) (Australia)",
@@ -1107,7 +1156,8 @@
   "bestFor": "",
   "reliability": "Official",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "blocked"
  },
  {
   "name": "Bayt (Gulf / Middle East)",
@@ -1137,7 +1187,8 @@
   "bestFor": "Gulf / Middle East",
   "reliability": "High",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "blocked"
  },
  {
   "name": "Reed (United Kingdom)",
@@ -1167,7 +1218,8 @@
   "bestFor": "United Kingdom",
   "reliability": "High",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "blocked"
  },
  {
   "name": "StepStone (Germany / DACH)",
@@ -1187,7 +1239,8 @@
   "bestFor": "Germany / DACH",
   "reliability": "High",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "login"
  },
  {
   "name": "SEEK (Australia / New Zealand)",
@@ -1237,7 +1290,8 @@
   "bestFor": "Humanitarian and development roles",
   "reliability": "Official",
   "searchUrl": "https://reliefweb.int/jobs?search={q}",
-  "terms": null
+  "terms": null,
+  "access": "blocked"
  },
  {
   "name": "UNjobnet",
@@ -1257,7 +1311,8 @@
   "bestFor": "Impact-sector and UN-system jobs",
   "reliability": "High",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "blocked"
  },
  {
   "name": "Devex",
@@ -1267,7 +1322,8 @@
   "bestFor": "International development jobs and hiring news",
   "reliability": "High",
   "searchUrl": "https://www.devex.com/jobs/search?query={q}",
-  "terms": null
+  "terms": null,
+  "access": "blocked"
  },
  {
   "name": "Idealist",
@@ -1287,7 +1343,8 @@
   "bestFor": "UK higher-education research, teaching and professional jobs (Oxford careers calls it the most comprehensive UK source)",
   "reliability": "High",
   "searchUrl": "https://www.jobs.ac.uk/search/?keywords={q}",
-  "terms": null
+  "terms": null,
+  "access": "blocked"
  },
  {
   "name": "EURAXESS (European Commission)",
@@ -1317,7 +1374,8 @@
   "bestFor": "Worldwide; strongest in Northern and Western Europe",
   "reliability": "High",
   "searchUrl": "https://academicpositions.com/find-jobs?search={q}",
-  "terms": null
+  "terms": null,
+  "access": "blocked"
  },
  {
   "name": "Nature Careers",
@@ -1327,7 +1385,8 @@
   "bestFor": "International research jobs, especially life and physical sciences",
   "reliability": "High",
   "searchUrl": null,
-  "terms": null
+  "terms": null,
+  "access": "robots"
  },
  {
   "name": "Science Careers (AAAS)",

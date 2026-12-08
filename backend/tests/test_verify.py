@@ -332,6 +332,49 @@ def test_date_range_filter(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> 
     assert [j["title"] for j in res["jobs"]] == ["New Job"]
 
 
+def test_best_match_puts_eligible_jobs_first(api: TestClient, isolated_env: dict[str, Any],
+                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    today = date.today()
+    recent, old = (today - timedelta(days=2)).isoformat(), (today - timedelta(days=60)).isoformat()
+    too_young = ADVERT.replace("Upper Age Limit: 28 years", "Upper Age Limit: 22 years")
+
+    def fake_fetch(platform: str, params: dict[str, str], query: Any) -> FetchResult:
+        return FetchResult(items=[
+            JobItem(source="greenhouse", external_id="g:1", title="Trainee Engineer A", url="https://e.example/1",
+                    posted_at=recent, description=too_young),
+            JobItem(source="greenhouse", external_id="g:2", title="Product Designer", url="https://e.example/2",
+                    posted_at=recent, description="Design our app. Figma, user research."),
+            JobItem(source="greenhouse", external_id="g:3", title="Trainee Engineer B", url="https://e.example/3",
+                    posted_at=recent, description=ADVERT),
+            JobItem(source="greenhouse", external_id="g:4", title="Old Engineer Post", url="https://e.example/4",
+                    posted_at=old, description=ADVERT),
+        ], complete=True)
+
+    queued: list[int] = []
+    monkeypatch.setattr(service, "_run_company_fetch", fake_fetch)
+    monkeypatch.setattr(service, "enqueue", lambda ids, priority=1: queued.extend(ids))
+    directory = api.get("/api/companies", params={"limit": 200}).json()  # also creates the profile
+    with isolated_env["SessionLocal"]() as db:
+        prof = db.scalars(select(Profile)).first()
+        who = prof.get_who_i_am()
+        who.dob, who.degrees, who.experience_years = "1999-03-05", ["B.Tech"], 3
+        prof.set_who_i_am(who) if hasattr(prof, "set_who_i_am") else setattr(prof, "who_i_am_json", who.model_dump_json())
+        db.commit()
+
+    groww = next(c for c in directory if c["name"] == "Groww")
+    assert groww["kind"] == "company"
+    assert {c["kind"] for c in directory} >= {"company", "government", "site"}
+    # the chooser saves the whole selection at once
+    chosen = api.put("/api/companies/selected", json={"companyIds": [groww["id"]]}).json()
+    assert [c["id"] for c in chosen] == [groww["id"]]
+
+    res = api.post("/api/jobs/search", json={"sort": "match", "postedWithinDays": 30, "verification": "all"}).json()
+    titles = [j["title"] for j in res["jobs"]]
+    assert "Old Engineer Post" not in titles  # outside the time range
+    assert titles[0] == "Trainee Engineer B" and res["jobs"][0]["eligibility"]["status"] == "eligible"
+    assert titles[-1] == "Trainee Engineer A" and res["jobs"][-1]["eligibility"]["status"] == "not_eligible"
+
+
 def test_sites_catalogue(api: TestClient) -> None:
     data = api.get("/api/jobs/sites").json()
     by_domain = {s["domain"]: s for s in data["sites"]}

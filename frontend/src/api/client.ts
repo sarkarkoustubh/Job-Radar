@@ -81,6 +81,10 @@ export const api = {
   addCompanies: (companyIds: number[]) =>
     request<Company[]>('/companies/selected', { method: 'POST', body: JSON.stringify({ companyIds }) }),
 
+  /** Make the user's list exactly these companies and job sites. */
+  setCompanies: (companyIds: number[]) =>
+    request<Company[]>('/companies/selected', { method: 'PUT', body: JSON.stringify({ companyIds }) }),
+
   removeCompany: (companyId: number) =>
     request<{ removed: boolean }>(`/companies/selected/${companyId}`, { method: 'DELETE' }),
 

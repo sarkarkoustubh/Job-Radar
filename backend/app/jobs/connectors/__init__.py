@@ -19,7 +19,7 @@ from app.jobs.connectors.ats import (
 )
 from app.jobs.connectors.apis import API_FETCHERS, API_LABELS
 from app.jobs.connectors.feeds import fetch_feed
-from app.jobs.connectors.notices import fetch_notices
+from app.jobs.connectors.notices import fetch_listing, fetch_notices
 from app.jobs.connectors.page import detail_page, fetch_page
 from app.jobs.models import FetchResult, Query
 
@@ -35,18 +35,19 @@ COMPANY_FETCHERS: dict[str, Fetcher] = {
     "page": fetch_page,
     "feed": fetch_feed,
     "notices": fetch_notices,
+    "listing": fetch_listing,
     **API_FETCHERS,
 }
 
 # Platforms that return the whole job list in one call (cached, then filtered locally). The others are
 # searched with the user's keywords each time.
-FULL_LIST_PLATFORMS = {"greenhouse", "lever", "ashby", "page", "notices", "remotive", "remoteok", "jobicy",
+FULL_LIST_PLATFORMS = {"greenhouse", "lever", "ashby", "page", "notices", "listing", "remotive", "remoteok", "jobicy",
                        "workingnomads", "un", "hn"}
 # Fetched without the user's keywords, but holding only the latest posts: jobs that drop out are kept
 # until they close or go stale.
 FEED_PLATFORMS = {"feed", "arbeitnow", "himalayas"}
 # Job sites (feeds, official notice boards, public job APIs) rather than single companies: searched by default.
-SITE_PLATFORMS = {"feed", "notices", *API_FETCHERS}
+SITE_PLATFORMS = {"feed", "notices", "listing", *API_FETCHERS}
 # Platforms whose jobs come straight from the hiring organisation's own site (no need to look for the original).
 OFFICIAL_PLATFORMS = {"greenhouse", "lever", "ashby", "smartrecruiters", "workday", "amazon", "page", "notices",
                       "un", "usajobs"}

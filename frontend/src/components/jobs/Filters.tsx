@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { SlidersHorizontal, X } from 'lucide-react'
 import type { JobFacets, SortOrder } from '../../types/api'
 
 export interface JobFilters {
@@ -5,13 +7,14 @@ export interface JobFilters {
   includeJobBoards: boolean
   jobTypes: string[]
   experience: string[]
+  /** The time range: jobs posted in the last N days (null: any time). */
   postedWithinDays: number | null
   salaryOnly: boolean
   industries: string[]
   onlyCompanyIds: number[]
   minMatch: number | null
   sort: SortOrder
-  /** Search every job site, not only the chosen companies. */
+  /** Search every job site, not only the chosen ones (the source chooser decides instead). */
   allSites: boolean
   /** verified: only jobs confirmed on the organisation's own website. */
   verification: 'all' | 'verified'
@@ -30,27 +33,12 @@ export const DEFAULT_FILTERS: JobFilters = {
   industries: [],
   onlyCompanyIds: [],
   minMatch: null,
-  sort: 'relevance',
-  allSites: true,
+  sort: 'match',
+  allSites: false,
   verification: 'verified',
   eligibility: null,
   postedFrom: null,
   postedTo: null,
-}
-
-export function activeFilterCount(f: JobFilters): number {
-  return (
-    (f.eligibility ? 1 : 0) +
-    (f.postedFrom || f.postedTo ? 1 : 0) +
-    f.jobTypes.length +
-    f.experience.length +
-    f.industries.length +
-    f.onlyCompanyIds.length +
-    (f.postedWithinDays ? 1 : 0) +
-    (f.salaryOnly ? 1 : 0) +
-    (f.remoteOnly ? 1 : 0) +
-    (f.minMatch ? 1 : 0)
-  )
 }
 
 const JOB_TYPE_LABELS: Record<string, string> = {
@@ -71,13 +59,185 @@ const EXPERIENCE_LABELS: Record<string, string> = {
 const EXPERIENCE_ORDER = ['0-1', '1-3', '3-5', '5-10', '10+', 'unspecified']
 const JOB_TYPE_ORDER = ['full-time', 'internship', 'contract', 'part-time', 'unspecified']
 
+export const MAX_DAYS = 180
+
+export function daysLabel(days: number | null): string {
+  if (!days) return 'Any time'
+  if (days === 1) return 'Last 24 hours'
+  return `Last ${days} days`
+}
+
 function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
 }
 
+// --------------------------------------------------------------------------- applied filters as tags
+
+export interface FilterChip {
+  key: string
+  category: string
+  label: string
+  /** The filters without this one. */
+  remove: (f: JobFilters) => JobFilters
+}
+
+/** One tag per filter that narrows the results, with its category. */
+export function filterChips(f: JobFilters, facets: JobFacets | null): FilterChip[] {
+  const chips: FilterChip[] = []
+  if (f.verification === 'verified')
+    chips.push({ key: 'verification', category: 'Official advertisement', label: 'Confirmed only', remove: (x) => ({ ...x, verification: 'all' }) })
+  if (f.eligibility)
+    chips.push({
+      key: 'eligibility',
+      category: 'Eligibility',
+      label: f.eligibility === 'eligible' ? 'Eligible by every rule' : 'Eligible or likely eligible',
+      remove: (x) => ({ ...x, eligibility: null }),
+    })
+  if (f.postedWithinDays)
+    chips.push({ key: 'days', category: 'Time range', label: daysLabel(f.postedWithinDays), remove: (x) => ({ ...x, postedWithinDays: null }) })
+  if (f.postedFrom || f.postedTo)
+    chips.push({
+      key: 'dates',
+      category: 'Posted',
+      label: `${f.postedFrom ?? '…'} to ${f.postedTo ?? 'today'}`,
+      remove: (x) => ({ ...x, postedFrom: null, postedTo: null }),
+    })
+  if (f.minMatch)
+    chips.push({ key: 'match', category: 'Profile match', label: `${f.minMatch}% or more`, remove: (x) => ({ ...x, minMatch: null }) })
+  for (const t of f.jobTypes)
+    chips.push({ key: `type-${t}`, category: 'Job type', label: JOB_TYPE_LABELS[t] ?? t, remove: (x) => ({ ...x, jobTypes: x.jobTypes.filter((v) => v !== t) }) })
+  for (const e of f.experience)
+    chips.push({
+      key: `exp-${e}`,
+      category: 'Experience',
+      label: EXPERIENCE_LABELS[e] ?? e,
+      remove: (x) => ({ ...x, experience: x.experience.filter((v) => v !== e) }),
+    })
+  if (f.remoteOnly) chips.push({ key: 'remote', category: 'Work setup', label: 'Remote only', remove: (x) => ({ ...x, remoteOnly: false }) })
+  if (f.salaryOnly) chips.push({ key: 'salary', category: 'Pay', label: 'Salary shown', remove: (x) => ({ ...x, salaryOnly: false }) })
+  if (!f.includeJobBoards)
+    chips.push({ key: 'boards', category: 'Job boards', label: 'Left out', remove: (x) => ({ ...x, includeJobBoards: true }) })
+  for (const i of f.industries)
+    chips.push({ key: `ind-${i}`, category: 'Industry', label: i, remove: (x) => ({ ...x, industries: x.industries.filter((v) => v !== i) }) })
+  for (const id of f.onlyCompanyIds) {
+    const name = facets?.companies.find((c) => (c.id ?? 0) === id)?.name ?? 'A company'
+    chips.push({
+      key: `co-${id}`,
+      category: 'Company',
+      label: name,
+      remove: (x) => ({ ...x, onlyCompanyIds: x.onlyCompanyIds.filter((v) => v !== id) }),
+    })
+  }
+  return chips
+}
+
+export function activeFilterCount(f: JobFilters): number {
+  return filterChips(f, null).length
+}
+
+/** The box under the Filters button: every filter applied, as a removable tag with its category. */
+export function AppliedFilters({
+  filters,
+  facets,
+  onChange,
+}: {
+  filters: JobFilters
+  facets: JobFacets | null
+  onChange: (f: JobFilters) => void
+}) {
+  const chips = filterChips(filters, facets)
+  return (
+    <div className="flex min-h-[44px] flex-wrap items-center gap-2 rounded-xl border border-dashed border-slate-200 bg-white/70 px-3 py-2">
+      {chips.length === 0 ? (
+        <span className="text-xs text-slate-400">No filters applied: showing every job found.</span>
+      ) : (
+        <>
+          {chips.map((c) => (
+            <span
+              key={c.key}
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-indigo-100 bg-indigo-50/70 py-1 pl-3 pr-1 text-xs text-indigo-900"
+            >
+              <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide opacity-40">{c.category}</span>
+              <span className="truncate font-medium">{c.label}</span>
+              <button
+                type="button"
+                className="rounded-full p-0.5 text-indigo-400 hover:bg-white hover:text-indigo-700"
+                onClick={() => onChange(c.remove(filters))}
+                aria-label={`Remove filter ${c.category}: ${c.label}`}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </span>
+          ))}
+          {chips.length > 1 && (
+            <button
+              type="button"
+              className="ml-1 text-xs font-medium text-slate-500 hover:text-slate-800"
+              onClick={() => onChange(chips.reduce((f, c) => c.remove(f), filters))}
+            >
+              Clear all
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+// --------------------------------------------------------------------------- the time-range slider
+
+export function DaysSlider({ value, onChange }: { value: number; onChange: (days: number) => void }) {
+  const from = new Date(Date.now() - value * 86400000).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-2xl font-semibold tabular-nums text-slate-900">
+          {value} <span className="text-sm font-normal text-slate-500">{value === 1 ? 'day' : 'days'}</span>
+        </span>
+        <span className="text-xs text-slate-500">
+          {from} → today
+        </span>
+      </div>
+      <input
+        type="range"
+        min={1}
+        max={MAX_DAYS}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="mt-2 w-full accent-indigo-600"
+        aria-label="Jobs posted in the last how many days"
+      />
+      <div className="mt-1 flex justify-between text-[11px] text-slate-400">
+        <span>1 day ago</span>
+        <span>{MAX_DAYS} days ago</span>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {[7, 15, 30, 60, 90].map((d) => (
+          <button
+            key={d}
+            type="button"
+            onClick={() => onChange(d)}
+            className={`rounded-full border px-2.5 py-0.5 text-xs ${
+              value === d ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 text-slate-600 hover:border-slate-300'
+            }`}
+          >
+            {d} days
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// --------------------------------------------------------------------------- the filter window
+
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="border-t border-slate-100 pt-4 first:border-t-0 first:pt-0">
+    <fieldset className="min-w-0">
       <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</legend>
       <div className="space-y-1.5">{children}</div>
     </fieldset>
@@ -98,228 +258,257 @@ function Check({
   type?: 'checkbox' | 'radio'
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700 hover:text-slate-900">
+    <label className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1 py-0.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-slate-900">
       <input
         type={type}
         checked={checked}
         onChange={onChange}
-        className={`h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500 ${type === 'checkbox' ? 'rounded' : ''}`}
+        className={`h-4 w-4 shrink-0 border-slate-300 text-indigo-600 focus:ring-indigo-500 ${type === 'checkbox' ? 'rounded' : ''}`}
       />
-      <span className="flex-1 truncate">{label}</span>
-      {count !== undefined && <span className="text-xs tabular-nums text-slate-400">{count}</span>}
+      <span className="min-w-0 flex-1 truncate" title={label}>
+        {label}
+      </span>
+      {count !== undefined && <span className="shrink-0 text-xs tabular-nums text-slate-400">{count}</span>}
     </label>
   )
 }
 
-/** Sidebar with the search filters. Counts come from the current search (before these filters). */
-export function FilterPanel({
+/** The Filters button: opens a wide window; the ticks are applied only when Save is pressed. */
+export function FilterButton({ count, onClick }: { count: number; onClick: () => void }) {
+  return (
+    <button type="button" className="btn-secondary" onClick={onClick}>
+      <SlidersHorizontal className="h-4 w-4" />
+      Filters
+      {count > 0 && <span className="rounded-full bg-indigo-600 px-1.5 text-[11px] font-semibold leading-[18px] text-white">{count}</span>}
+    </button>
+  )
+}
+
+export function FilterDialog({
+  open,
   filters,
   facets,
   profileReady,
   jobBoards,
-  onChange,
+  onSave,
+  onClose,
 }: {
+  open: boolean
   filters: JobFilters
   facets: JobFacets | null
   profileReady: boolean
   jobBoards: boolean
-  onChange: (f: JobFilters) => void
+  onSave: (f: JobFilters) => void
+  onClose: () => void
 }) {
-  const set = (patch: Partial<JobFilters>) => onChange({ ...filters, ...patch })
+  const [draft, setDraft] = useState<JobFilters>(filters)
+
+  useEffect(() => {
+    if (open) setDraft(filters)
+  }, [open, filters])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  if (!open) return null
+
+  const set = (patch: Partial<JobFilters>) => setDraft((d) => ({ ...d, ...patch }))
   const jobTypes = JOB_TYPE_ORDER.filter((k) => facets?.jobTypes[k])
   const experience = EXPERIENCE_ORDER.filter((k) => facets?.experience[k])
   const industries = Object.entries(facets?.industries ?? {}).sort((a, b) => b[1] - a[1])
   const companies = facets?.companies ?? []
-
   const v = facets?.verification ?? {}
   const e = facets?.eligibility ?? {}
   const confirmed = (v.official ?? 0) + (v.verified ?? 0)
-  const unconfirmed = (v.pending ?? 0) + (v.not_found ?? 0) + (v.unconfirmed ?? 0) + (v.error ?? 0)
+  const all = Object.values(v).reduce((a, b) => a + (b ?? 0), 0)
 
   return (
-    <div className="space-y-4">
-      <Group title="Official advertisement">
-        <Check
-          type="radio"
-          label="Confirmed on the official website"
-          count={confirmed}
-          checked={filters.verification === 'verified'}
-          onChange={() => set({ verification: 'verified' })}
-        />
-        <Check
-          type="radio"
-          label="All jobs, confirmed or not"
-          count={confirmed + unconfirmed}
-          checked={filters.verification === 'all'}
-          onChange={() => set({ verification: 'all' })}
-        />
-      </Group>
-
-      <Group title="Eligibility (from the advertisement)">
-        {(
-          [
-            [null, 'Any', undefined],
-            ['possible', 'Eligible or likely eligible', (e.eligible ?? 0) + (e.check ?? 0)],
-            ['eligible', 'Eligible by every stated rule', e.eligible ?? 0],
-          ] as const
-        ).map(([val, label, count]) => (
-          <Check
-            key={String(val)}
-            type="radio"
-            label={label}
-            count={count}
-            checked={filters.eligibility === val}
-            onChange={() => set({ eligibility: val })}
-          />
-        ))}
-        {!profileReady && <p className="text-xs text-slate-500">Fill in your profile to check eligibility.</p>}
-      </Group>
-
-      <Group title="Posted between">
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            type="date"
-            aria-label="Posted from"
-            className="input-field px-2 py-1 text-xs"
-            value={filters.postedFrom ?? ''}
-            max={filters.postedTo ?? undefined}
-            onChange={(ev) => set({ postedFrom: ev.target.value || null, postedWithinDays: null })}
-          />
-          <input
-            type="date"
-            aria-label="Posted to"
-            className="input-field px-2 py-1 text-xs"
-            value={filters.postedTo ?? ''}
-            min={filters.postedFrom ?? undefined}
-            onChange={(ev) => set({ postedTo: ev.target.value || null, postedWithinDays: null })}
-          />
-        </div>
-      </Group>
-
-      {profileReady && (
-        <Group title="Match with your profile">
-          {[null, 40, 60, 75].map((v) => (
-            <Check
-              key={String(v)}
-              type="radio"
-              label={v === null ? 'Any match' : `${v}% or more`}
-              checked={filters.minMatch === v}
-              onChange={() => set({ minMatch: v })}
-            />
-          ))}
-        </Group>
-      )}
-
-      <Group title="Date posted">
-        {[
-          [null, 'Any time'],
-          [1, 'Last 24 hours'],
-          [7, 'Last 7 days'],
-          [30, 'Last 30 days'],
-        ].map(([v, label]) => (
-          <Check
-            key={String(v)}
-            type="radio"
-            label={label as string}
-            count={v ? facets?.posted[String(v)] ?? 0 : undefined}
-            checked={filters.postedWithinDays === v}
-            onChange={() => set({ postedWithinDays: v as number | null, postedFrom: null, postedTo: null })}
-          />
-        ))}
-      </Group>
-
-      {jobTypes.length > 0 && (
-        <Group title="Job type">
-          {jobTypes.map((k) => (
-            <Check
-              key={k}
-              label={JOB_TYPE_LABELS[k] ?? k}
-              count={facets?.jobTypes[k]}
-              checked={filters.jobTypes.includes(k)}
-              onChange={() => set({ jobTypes: toggle(filters.jobTypes, k) })}
-            />
-          ))}
-        </Group>
-      )}
-
-      {experience.length > 0 && (
-        <Group title="Experience required">
-          {experience.map((k) => (
-            <Check
-              key={k}
-              label={EXPERIENCE_LABELS[k] ?? k}
-              count={facets?.experience[k]}
-              checked={filters.experience.includes(k)}
-              onChange={() => set({ experience: toggle(filters.experience, k) })}
-            />
-          ))}
-        </Group>
-      )}
-
-      <Group title="Work setup and pay">
-        <Check label="Remote jobs only" checked={filters.remoteOnly} onChange={() => set({ remoteOnly: !filters.remoteOnly })} />
-        <Check label="Salary shown" checked={filters.salaryOnly} onChange={() => set({ salaryOnly: !filters.salaryOnly })} />
-        <Check
-          label="Search all job sites"
-          checked={filters.allSites}
-          onChange={() => set({ allSites: !filters.allSites })}
-        />
-        {jobBoards && (
-          <Check
-            label="Include job boards"
-            checked={filters.includeJobBoards}
-            onChange={() => set({ includeJobBoards: !filters.includeJobBoards })}
-          />
-        )}
-      </Group>
-
-      {industries.length > 1 && (
-        <Group title="Industry">
-          {industries.map(([name, n]) => (
-            <Check
-              key={name}
-              label={name}
-              count={n}
-              checked={filters.industries.includes(name)}
-              onChange={() => set({ industries: toggle(filters.industries, name) })}
-            />
-          ))}
-        </Group>
-      )}
-
-      {companies.length > 1 && (
-        <Group title="Company">
-          <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
-            {companies.map((c) => (
-              <Check
-                key={c.id ?? 0}
-                label={c.name}
-                count={c.count}
-                checked={filters.onlyCompanyIds.includes(c.id ?? 0)}
-                onChange={() => set({ onlyCompanyIds: toggle(filters.onlyCompanyIds, c.id ?? 0) })}
-              />
-            ))}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 sm:p-6" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Filters"
+        className="card flex h-[92vh] w-full max-w-[1180px] flex-col overflow-hidden sm:aspect-video sm:h-auto sm:max-h-[88vh]"
+        onClick={(ev) => ev.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Filters</h2>
+            <p className="text-xs text-slate-500">Tick what you want, then press Save. The numbers are jobs in the current search.</p>
           </div>
-        </Group>
-      )}
+          <button type="button" className="btn-ghost px-2" onClick={onClose} aria-label="Close">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
 
-      {activeFilterCount(filters) > 0 && (
-        <button
-          type="button"
-          className="text-sm font-medium text-indigo-700 hover:underline"
-          onClick={() =>
-            onChange({
-              ...DEFAULT_FILTERS,
-              sort: filters.sort,
-              includeJobBoards: filters.includeJobBoards,
-              allSites: filters.allSites,
-              verification: filters.verification,
-            })
-          }
-        >
-          Clear all filters
-        </button>
-      )}
+        <div className="grid flex-1 grid-cols-1 gap-x-8 gap-y-6 overflow-y-auto px-6 py-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="space-y-6">
+            <Group title="Official advertisement">
+              <Check
+                type="radio"
+                label="Confirmed on the official website"
+                count={confirmed}
+                checked={draft.verification === 'verified'}
+                onChange={() => set({ verification: 'verified' })}
+              />
+              <Check
+                type="radio"
+                label="All jobs, confirmed or not"
+                count={all}
+                checked={draft.verification === 'all'}
+                onChange={() => set({ verification: 'all' })}
+              />
+            </Group>
+            <Group title="Eligibility">
+              {(
+                [
+                  [null, 'Any', undefined],
+                  ['possible', 'Eligible or likely eligible', (e.eligible ?? 0) + (e.check ?? 0)],
+                  ['eligible', 'Eligible by every rule', e.eligible ?? 0],
+                ] as const
+              ).map(([val, label, count]) => (
+                <Check
+                  key={String(val)}
+                  type="radio"
+                  label={label}
+                  count={count}
+                  checked={draft.eligibility === val}
+                  onChange={() => set({ eligibility: val })}
+                />
+              ))}
+              {!profileReady && <p className="px-1 text-xs text-slate-500">Fill in your profile to check eligibility.</p>}
+            </Group>
+            {profileReady && (
+              <Group title="Match with your profile">
+                {[null, 40, 60, 75].map((m) => (
+                  <Check
+                    key={String(m)}
+                    type="radio"
+                    label={m === null ? 'Any match' : `${m}% or more`}
+                    checked={draft.minMatch === m}
+                    onChange={() => set({ minMatch: m })}
+                  />
+                ))}
+              </Group>
+            )}
+          </div>
+
+          <div className="space-y-6">
+            <Group title="Time range">
+              <Check
+                label="Any time"
+                checked={!draft.postedWithinDays}
+                onChange={() => set({ postedWithinDays: draft.postedWithinDays ? null : 30, postedFrom: null, postedTo: null })}
+              />
+              {draft.postedWithinDays ? (
+                <div className="px-1 pt-1">
+                  <DaysSlider value={draft.postedWithinDays} onChange={(d) => set({ postedWithinDays: d, postedFrom: null, postedTo: null })} />
+                </div>
+              ) : null}
+            </Group>
+            {jobTypes.length > 0 && (
+              <Group title="Job type">
+                {jobTypes.map((k) => (
+                  <Check
+                    key={k}
+                    label={JOB_TYPE_LABELS[k] ?? k}
+                    count={facets?.jobTypes[k]}
+                    checked={draft.jobTypes.includes(k)}
+                    onChange={() => set({ jobTypes: toggle(draft.jobTypes, k) })}
+                  />
+                ))}
+              </Group>
+            )}
+          </div>
+
+          <div className="space-y-6">
+            {experience.length > 0 && (
+              <Group title="Experience required">
+                {experience.map((k) => (
+                  <Check
+                    key={k}
+                    label={EXPERIENCE_LABELS[k] ?? k}
+                    count={facets?.experience[k]}
+                    checked={draft.experience.includes(k)}
+                    onChange={() => set({ experience: toggle(draft.experience, k) })}
+                  />
+                ))}
+              </Group>
+            )}
+            <Group title="Work setup and pay">
+              <Check label="Remote jobs only" checked={draft.remoteOnly} onChange={() => set({ remoteOnly: !draft.remoteOnly })} />
+              <Check label="Salary shown" checked={draft.salaryOnly} onChange={() => set({ salaryOnly: !draft.salaryOnly })} />
+              {jobBoards && (
+                <Check
+                  label="Include job boards"
+                  checked={draft.includeJobBoards}
+                  onChange={() => set({ includeJobBoards: !draft.includeJobBoards })}
+                />
+              )}
+            </Group>
+            {industries.length > 1 && (
+              <Group title="Industry">
+                {industries.map(([name, n]) => (
+                  <Check
+                    key={name}
+                    label={name}
+                    count={n}
+                    checked={draft.industries.includes(name)}
+                    onChange={() => set({ industries: toggle(draft.industries, name) })}
+                  />
+                ))}
+              </Group>
+            )}
+          </div>
+
+          <div className="min-w-0">
+            {companies.length > 1 && (
+              <Group title="Company / source">
+                <div className="max-h-[22rem] space-y-0.5 overflow-y-auto pr-1">
+                  {companies.map((c) => (
+                    <Check
+                      key={c.id ?? 0}
+                      label={c.name}
+                      count={c.count}
+                      checked={draft.onlyCompanyIds.includes(c.id ?? 0)}
+                      onChange={() => set({ onlyCompanyIds: toggle(draft.onlyCompanyIds, c.id ?? 0) })}
+                    />
+                  ))}
+                </div>
+              </Group>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-6 py-3">
+          <button
+            type="button"
+            className="text-sm font-medium text-slate-500 hover:text-slate-800"
+            onClick={() => setDraft({ ...DEFAULT_FILTERS, sort: draft.sort, verification: 'all' })}
+          >
+            Clear all
+          </button>
+          <div className="flex gap-2">
+            <button type="button" className="btn-secondary" onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn-accent"
+              onClick={() => {
+                onSave(draft)
+                onClose()
+              }}
+            >
+              Save
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

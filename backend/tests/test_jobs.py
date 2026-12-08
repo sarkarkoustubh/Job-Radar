@@ -324,7 +324,9 @@ def _company_id(api: TestClient, name: str) -> int:
 def test_directory_search_and_selection(api: TestClient) -> None:
     found = api.get("/api/companies", params={"q": "gro"}).json()
     assert found[0]["name"] == "Groww" and found[0]["platform"] == "Greenhouse" and found[0]["selected"] is False
-    assert len(api.get("/api/companies", params={"limit": 200}).json()) == len(service.load_directory())
+    # every directory entry, except USAJOBS while its developer key is not set
+    readable = [d for d in service.load_directory() if d["platform"] != "usajobs"]
+    assert len(api.get("/api/companies", params={"limit": 200}).json()) == len(readable)
 
     ids = [_company_id(api, "Groww"), _company_id(api, "CRED")]
     chosen = api.post("/api/companies/selected", json={"companyIds": ids}).json()

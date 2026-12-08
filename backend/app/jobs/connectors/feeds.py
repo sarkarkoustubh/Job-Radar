@@ -185,9 +185,19 @@ def items_from_feed(xml_bytes: bytes, params: dict[str, str]) -> list[JobItem]:
             continue
         text = strip_boilerplate(html_to_text(str(e["html"])))
         text = re.sub(r"The post .{0,200} appeared first on .{0,80}\.?$", "", text).strip()
+        if params.get("title_from") == "description":
+            # the feed's title is only a reference ("HR/COM/2026/2471"): the post's name is the description,
+            # or, when that is a paragraph, the job page's address (".../jobs/policy-officer-26_en")
+            first = text.splitlines()[0].strip() if text else ""
+            if not first or len(first) > 90:
+                slug = re.sub(r"(?:[-_]\d+)?(?:_[a-z]{2})?$", "", link.rstrip("/").rsplit("/", 1)[-1])
+                first = slug.replace("-", " ").strip().capitalize()
+            if first:
+                title = f"{first} ({title})"
         both = f"{title}\n{text}"
         items.append(JobItem(
-            source="feed",
+            # an organisation's own feed (EU institutions, a public service commission) is its official notice
+            source="notices" if params.get("official") else "feed",
             external_id=f"{host}:{e['id'] or link}"[:250],
             title=title[:300],
             company=organisation(title, text) or feed_name,
@@ -203,11 +213,29 @@ def items_from_feed(xml_bytes: bytes, params: dict[str, str]) -> list[JobItem]:
 
 
 def fetch_feed(client: httpx.Client, params: dict[str, str], query: Query) -> FetchResult:
-    """All recent job posts from one feed (filtered locally with the user's keywords, like a full list)."""
-    if not robots_allowed(client, params["url"]):
+    """All recent job posts from one feed, or from several feeds of one site (``url`` holds them separated by
+    spaces). Filtered locally with the user's keywords, like a full list."""
+    items: list[JobItem] = []
+    seen: set[str] = set()
+    urls = params["url"].split()
+    if not robots_allowed(client, urls[0]):
         raise FetchError("This site does not allow automated reading of its job feed (robots.txt).")
-    resp = request(client, "GET", params["url"])
-    items = items_from_feed(resp.content, params)
+    failed: FetchError | None = None
+    for url in urls:
+        try:
+            resp = request(client, "GET", url)
+            found = items_from_feed(resp.content, {**params, "url": url})
+        except FetchError as exc:
+            if len(urls) == 1 or exc.temporary:
+                raise  # a site that is down is left alone for a while (all its feeds)
+            failed = exc  # one broken feed of several: keep the others
+            continue
+        for it in found:
+            if it.external_id not in seen:
+                seen.add(it.external_id)
+                items.append(it)
+    if failed is not None and not items:
+        raise failed
     today = date.today().isoformat()
     items = [it for it in items if not it.apply_by or it.apply_by >= today]
     return FetchResult(items=items, complete=False, meta={"count": len(items)})

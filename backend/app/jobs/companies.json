@@ -1095,5 +1095,238 @@
   "careers_url": "https://jobs.sciencecareers.org",
   "industry": "Academic & research",
   "hq": "Worldwide"
+ },
+ {
+  "name": "ISRO careers (official)",
+  "domain": "isro.gov.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://www.isro.gov.in/Careers.html"
+  },
+  "careers_url": "https://www.isro.gov.in/Careers.html",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "CSIR recruitment (official)",
+  "domain": "csir.res.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://www.csir.res.in/en/career-opportunities/recruitment"
+  },
+  "careers_url": "https://www.csir.res.in/en/career-opportunities/recruitment",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "NABARD careers (official)",
+  "domain": "nabard.org",
+  "platform": "notices",
+  "params": {
+   "url": "https://www.nabard.org/careers-notices1.aspx?cid=693&id=26"
+  },
+  "careers_url": "https://www.nabard.org/careers-notices1.aspx?cid=693&id=26",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "NTPC careers (official)",
+  "domain": "ntpc.co.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://careers.ntpc.co.in/recruitment/"
+  },
+  "careers_url": "https://careers.ntpc.co.in/recruitment/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "BHEL careers (official)",
+  "domain": "bhel.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://careers.bhel.in/index.jsp"
+  },
+  "careers_url": "https://careers.bhel.in/index.jsp",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "Gujarat PSC (official)",
+  "domain": "gpsc.gujarat.gov.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://gpsc.gujarat.gov.in/"
+  },
+  "careers_url": "https://gpsc.gujarat.gov.in/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "Bihar PSC (official)",
+  "domain": "bpsc.bihar.gov.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://bpsc.bihar.gov.in/"
+  },
+  "careers_url": "https://bpsc.bihar.gov.in/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "Kendriya Vidyalaya Sangathan (official)",
+  "domain": "kvs.gov.in",
+  "platform": "notices",
+  "params": {
+   "url": "https://kvs.gov.in/",
+   "include": "भर्ती|recruit|vacanc"
+  },
+  "careers_url": "https://kvs.gov.in/",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "EPSO: EU institutions jobs (official)",
+  "domain": "eu-careers.europa.eu",
+  "platform": "feed",
+  "params": {
+   "url": "https://eu-careers.europa.eu/node/244/rss_en",
+   "official": "1",
+   "title_from": "description",
+   "location": "Brussels / Luxembourg (EU)",
+   "department": "EU institutions"
+  },
+  "careers_url": "https://eu-careers.europa.eu/jobs_en",
+  "industry": "International organisations",
+  "hq": "EU"
+ },
+ {
+  "name": "Job Bank (Canada)",
+  "domain": "jobbank.gc.ca",
+  "platform": "feed",
+  "params": {
+   "url": "https://www.jobbank.gc.ca/jobsearch/feed/jobSearchRSSfeed?sort=D&rows=100",
+   "location": "Canada"
+  },
+  "careers_url": "https://www.jobbank.gc.ca",
+  "industry": "Public job portals",
+  "hq": "Canada"
+ },
+ {
+  "name": "MyCareersFuture (Singapore)",
+  "domain": "mycareersfuture.gov.sg",
+  "platform": "mycareersfuture",
+  "params": {},
+  "careers_url": "https://www.mycareersfuture.gov.sg",
+  "industry": "Public job portals",
+  "hq": "Singapore"
+ },
+ {
+  "name": "Hasjob (tech jobs, India)",
+  "domain": "hasjob.co",
+  "platform": "feed",
+  "params": {
+   "url": "https://hasjob.co/feed"
+  },
+  "careers_url": "https://hasjob.co",
+  "industry": "Tech & startups",
+  "hq": "India"
+ },
+ {
+  "name": "SarkariJobs (Government jobs)",
+  "domain": "sarkarijobs.com",
+  "platform": "feed",
+  "params": {
+   "url": "https://www.sarkarijobs.com/feed/",
+   "department": "Government"
+  },
+  "careers_url": "https://www.sarkarijobs.com",
+  "industry": "Government jobs",
+  "hq": "India"
+ },
+ {
+  "name": "Chronicle of Higher Education jobs",
+  "domain": "jobs.chronicle.com",
+  "platform": "feed",
+  "params": {
+   "url": "https://jobs.chronicle.com/jobsrss/",
+   "department": "Academic & research"
+  },
+  "careers_url": "https://jobs.chronicle.com",
+  "industry": "Academic & research",
+  "hq": "USA"
+ },
+ {
+  "name": "Times Higher Education jobs",
+  "domain": "timeshighereducation.com",
+  "platform": "feed",
+  "params": {
+   "url": "https://www.timeshighereducation.com/unijobs/jobsrss/",
+   "department": "Academic & research"
+  },
+  "careers_url": "https://www.timeshighereducation.com/unijobs",
+  "industry": "Academic & research",
+  "hq": "Worldwide"
+ },
+ {
+  "name": "HigherEdJobs (science, engineering, research)",
+  "domain": "higheredjobs.com",
+  "platform": "feed",
+  "params": {
+   "url": "https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=110 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=113 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=114 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=115 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=116 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=117 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=118 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=120 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=146 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=99 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=100 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=101 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=102 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=290 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=104 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=106 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=108 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=150 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=137 https://www.higheredjobs.com/rss/categoryFeed.cfm?catID=68",
+   "department": "Academic & research"
+  },
+  "careers_url": "https://www.higheredjobs.com",
+  "industry": "Academic & research",
+  "hq": "USA"
+ },
+ {
+  "name": "DevNetJobsIndia (social sector)",
+  "domain": "devnetjobsindia.org",
+  "platform": "listing",
+  "params": {
+   "url": "https://www.devnetjobsindia.org/",
+   "link": "jobdescription\\.aspx\\?job_id="
+  },
+  "careers_url": "https://www.devnetjobsindia.org",
+  "industry": "Social sector & development",
+  "hq": "India"
+ },
+ {
+  "name": "EURAXESS (research jobs in Europe)",
+  "domain": "euraxess.ec.europa.eu",
+  "platform": "listing",
+  "params": {
+   "url": "https://euraxess.ec.europa.eu/jobs/search",
+   "link": "euraxess\\.ec\\.europa\\.eu/jobs/\\d+"
+  },
+  "careers_url": "https://euraxess.ec.europa.eu/jobs/search",
+  "industry": "Academic & research",
+  "hq": "Europe"
+ },
+ {
+  "name": "UNjobnet (UN and development jobs)",
+  "domain": "unjobnet.org",
+  "platform": "listing",
+  "params": {
+   "url": "https://www.unjobnet.org/jobs",
+   "link": "/jobs/detail/"
+  },
+  "careers_url": "https://www.unjobnet.org/jobs",
+  "industry": "International organisations",
+  "hq": "Worldwide"
+ },
+ {
+  "name": "Adda247 (Government jobs)",
+  "domain": "adda247.com",
+  "platform": "listing",
+  "params": {
+   "url": "https://www.adda247.com/jobs/",
+   "link": "adda247\\.com/jobs/[a-z0-9-]*recruitment[a-z0-9-]*/?$",
+   "department": "Government"
+  },
+  "careers_url": "https://www.adda247.com/jobs/",
+  "industry": "Government jobs",
+  "hq": "India"
  }
 ]

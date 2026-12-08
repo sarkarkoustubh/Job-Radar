@@ -28,7 +28,7 @@ Read before larger changes: [docs/RESUME_PARSER.md](docs/RESUME_PARSER.md) (pars
 ## Commands (run from the repo root)
 
 ```powershell
-.venv\Scripts\python.exe -m pytest -q                         # 149 tests, offline (network blocked), ~15 s
+.venv\Scripts\python.exe -m pytest -q                         # 158 tests, offline (network blocked), ~15 s
 cd backend; ..\.venv\Scripts\python.exe -m tests.resume_eval  # per-field accuracy on 14 sample resumes
 $env:PYTHONPATH = "backend"; .venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 npm.cmd --prefix frontend run dev                             # :5173, proxies /api to :8000
@@ -55,8 +55,8 @@ backend/app/
                      text.py (HTML→text, dates, location matching) · detect.py (careers URL → platform) ·
                      connectors/ (ats.py: Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Amazon ·
                      page.py: any careers page via JSON-LD or Gemini · feeds.py: government/academic RSS feeds ·
-                     boards.py: Adzuna, Jooble, Google Jobs via SerpApi · notices.py: official recruitment notice boards ·
-                     apis.py: Remotive, Arbeitnow, Remote OK, Himalayas, Jobicy, Working Nomads, UN, HN, USAJOBS) ·
+                     boards.py: Adzuna, Jooble, Google Jobs via SerpApi · notices.py: official recruitment notice boards and job-board list pages ·
+                     apis.py: Remotive, Arbeitnow, Remote OK, Himalayas, Jobicy, Working Nomads, UN, HN, USAJOBS, MyCareersFuture) ·
                      skills.py (skill vocabulary) · matching.py (job features, match score) ·
                      insights.py (key points, strengths, gaps, resume tips; Gemini optional) ·
                      logos.py (company logos, cached in data/logos) ·
@@ -72,11 +72,11 @@ backend/app/
   ai/provider.py     AI wrapper: Gemini first, then the NVIDIA fallback (ai/nvidia.py, NVIDIA_API_KEY);
                      returns None (rules take over) when neither is set up or both fail
   db/                database.py, models.py (Profile, Setting, Company, ProfileCompany, JobPosting, JobInsight, SavedSearch)
-backend/tests/       conftest.py (no keys, no network, temp SQLite) · test_resume_parser.py · test_jobs.py · test_matching.py · test_insights.py · test_phase4.py · test_ai_fallback.py · test_verify.py ·
+backend/tests/       conftest.py (no keys, no network, temp SQLite) · test_resume_parser.py · test_jobs.py · test_matching.py · test_insights.py · test_phase4.py · test_ai_fallback.py · test_verify.py · test_sources.py ·
                      resume_samples.py · resume_eval.py
 frontend/src/        App.tsx · api/client.ts · types/api.ts · pages/ (Welcome, ProfileFormPage, JobsPage) ·
                      components/Layout.tsx · components/form/fields.tsx · components/jobs/ (CompanyPicker, JobDetailPanel,
-                     CompanyLogo, Filters, Match, Insights)
+                     CompanyLogo, Filters (filter window, applied-filter tags, days slider), SourceChooser (where to look + time range), Official, AllSites, Match, Insights)
 ```
 
 ## Invariants: do not break these

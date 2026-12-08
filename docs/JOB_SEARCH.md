@@ -87,21 +87,52 @@ The sites come from [JOB_RADAR_JOB_SOURCES.md](../JOB_RADAR_JOB_SOURCES.md). `jo
 data form (136 sites; regenerate it when the list changes). `GET /api/jobs/sites` serves it, marking each site:
 
 - **auto**: read by Job Radar. The site has a directory entry: a feed, an official notice board, or a public API.
-- **link**: opened on the site itself, through a search link that carries the keywords. This covers sites
-  whose terms forbid automated reading (Naukri, LinkedIn, Indeed, Glassdoor, foundit, Monster...) and sites
-  with no public job feed or that work only in a browser (UPSC, SSC, RBI, RRB...).
+- **link**: opened on the site itself, through a search link that carries the keywords. Each says why
+  (`terms` / `access` in sites.json, `_LINK_REASON` in service.py): `forbidden` (the site's terms: Naukri,
+  LinkedIn, Indeed, Glassdoor, foundit...), `robots` (robots.txt: Workforce Australia, Nature Careers),
+  `blocked` (a Cloudflare/captcha/JavaScript security check: RBI, ReliefWeb, GulfTalent, Devex...), `login`,
+  `key` (Adzuna, Jooble, Careerjet, USAJOBS need a developer key; Adzuna and Jooble turn auto once set),
+  `down` (did not answer properly when checked), `broken` (a feed without job titles), or no value: the site
+  builds its list in the browser and has no public feed (UPSC, SSC, NCS, Unstop...). These are never
+  worked around: no browser impersonation, no private APIs, no challenge solving.
+
+A site is matched to directory entries by its address and by `alsoAt` (other addresses it publishes on:
+SBI on sbi.bank.in, DRDO through rac.gov.in, the PSU entry through BHEL/NTPC/ONGC/POWERGRID/Coal India/BEL).
+`_site_key` keeps `*.europa.eu` and `*.gc.ca` sites apart.
 
 Sources read automatically (directory entries; `SITE_PLATFORMS` in `connectors/__init__.py`):
 
 - **Official notice boards** (`connectors/notices.py`, platform `notices`): the recruitment page of DRDO RAC,
-  SBI, LIC, POWERGRID, Coal India, BARC, ESIC, NTA, BEL, AIIMS, ONGC, IBPS and the JPSC, RPSC, TPSC, UPPSC,
-  MPPSC and PPSC commissions. Each link to a vacancy notice becomes a job. Menus, results, corrigenda, forms,
-  closed notices and notices older than last year are skipped.
+  SBI, LIC, POWERGRID, Coal India, BARC, ESIC, NTA, BEL, AIIMS, ONGC, IBPS, ISRO, CSIR, NABARD, NTPC, BHEL, KVS
+  and the JPSC, RPSC, TPSC, UPPSC, MPPSC, PPSC, GPSC and BPSC commissions. Each link to a vacancy notice becomes
+  a job. Menus, results, corrigenda, schedules, forms, closed notices and notices older than last year are
+  skipped. `include` replaces the vacancy-word test (KVS posts in Hindi: `भर्ती`).
+- **Job-board list pages** (platform `listing`, same reader): every link whose address matches `link` is one
+  job (DevNetJobsIndia, EURAXESS, UNjobnet, Adda247). These are third-party: each job is checked on the
+  hiring organisation's own site like any board job.
 - **Free job APIs** (`connectors/apis.py`): Remotive, Arbeitnow, Remote OK, Himalayas, Jobicy, Working
-  Nomads, UN Careers (RSS), Hacker News "Who is hiring", and USAJOBS when `USAJOBS_API_KEY` is set.
-- **Feeds**: FreeJobAlert, SarkariResult, We Work Remotely, Science Careers, and the feeds already present.
+  Nomads, UN Careers (RSS), Hacker News "Who is hiring", MyCareersFuture (Singapore), and USAJOBS when
+  `USAJOBS_API_KEY` is set.
+- **Feeds**: FreeJobAlert, SarkariResult, SarkariJobs, Hasjob, We Work Remotely, Science Careers, Chronicle,
+  Times Higher Education, HigherEdJobs (20 category feeds in one source: `url` may list several, separated
+  by spaces), Job Bank Canada, and EPSO. `official: "1"` marks an organisation's own feed (EPSO): its jobs
+  count as official notices. `title_from: "description"` is for feeds whose title is only a reference.
 
-"Search all job sites" (`allSites`, on by default in the UI) adds every one of them to the chosen companies.
+**The page flow** (`JobsPage.tsx`). Nothing is searched on arrival.
+
+1. `SourceChooser.tsx` lists every source in the directory, grouped by `kind` (`company_kind` in
+   service.py): government, public sector and academic; job sites; and companies by industry. The user's
+   last choice is already ticked. There are "select" ticks for everything, per group, and for each source.
+2. "Find jobs" opens the time range: a slider from N days ago (1-180) to today (`postedWithinDays`, which
+   bounds the whole search, so the background checks start with those jobs). The ticked sources are saved
+   with `PUT /api/companies/selected`, which replaces the list, and then searched.
+3. Results: a Filters button opens a wide (16:9) window; the filters apply on Save. The box under it shows
+   each applied filter as a removable tag, with its category in faint text.
+
+The order "Best for you" (`sort=match`) puts eligible jobs first, then likely eligible, then not known, then
+not eligible. Within each group the higher profile match % comes first; the UI shows a heading per group.
+`allSites` (every job site in the directory) is still accepted by the API but the UI no longer uses it.
+USAJOBS is left out of the directory list until its key is set.
 
 **Verification** (`jobs/verify.py`). Each job gets a `verify_status`:
 

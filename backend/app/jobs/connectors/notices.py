@@ -23,7 +23,9 @@ from app.jobs.text import clean_text
 MAX_ITEMS = 150
 _BLOCKS = {"tr", "li", "p", "div", "td", "h1", "h2", "h3", "h4", "h5", "h6", "dt", "dd", "section", "article", "table",
            "tbody", "ul", "ol"}
-_SKIP = {"script", "style", "noscript", "template", "svg", "head", "nav", "footer", "select"}
+_SKIP = {"script", "style", "noscript", "template", "svg", "nav", "footer", "select"}
+# Tags that only appear in the page body: seeing one means <head> is over, even when it was never closed.
+_BODY_TAGS = _BLOCKS | {"body", "header", "main", "a", "span", "img", "form", "button", "b", "strong", "font", "center"}
 
 # A vacancy, in the link text or the line around it.
 _JOB_RE = re.compile(
@@ -47,7 +49,9 @@ _SKIP_RE = re.compile(
     r"application form(?:at)?|format of application|proforma|annexure|tentative schedule|pay equivalence|"
     r"exam(?:ination)? schedule|schedule of (?:exam|test|interview)|admit|call letter|answer keys?|aieea|"
     r"provisionally selected|closure notice|unavailable|scrutiny|calculators?|list of candidates|"
-    r"details of candidates|candidates? (?:shortlisted|selected)|document verification|press ?release)",
+    r"details of candidates|candidates? (?:shortlisted|selected)|document verification|press ?release|"
+    r"selection panel|panel of selected|date of conduct\w*|skill test|response sheets?|change of post|"
+    r"cancell?ation|interview schedule|schedule of interview)",
     re.I,
 )
 _MENU_WORDS = 4  # a page link of this many words or fewer, with no number in it, is a menu entry
@@ -78,6 +82,7 @@ class _NoticeParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.links: list[tuple[str, str, str, list[str]]] = []
         self._skip = 0
+        self._head = False
         self._block: list[str] = []  # text of the current block, links included
         self._open: list[int] = []  # indexes in self.links of links waiting for their block text
         self._recent: list[str] = []  # the last few non-empty blocks
@@ -92,20 +97,28 @@ class _NoticeParser(HTMLParser):
         self._open = []
         self._block = []
         if block:
-            self._recent = (self._recent + [block])[-4:]
+            self._recent = (self._recent + [block])[-8:]
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "head":
+            self._head = True
+            return
+        if tag in _BODY_TAGS:
+            self._head = False  # some pages never close <head>
         if tag in _SKIP:
             self._skip += 1
             return
         if tag in _BLOCKS and tag not in ("td",):
             self._flush()
-        if tag == "a" and not self._skip:
+        if tag == "a" and not self._skip and not self._head:
             href = dict(attrs).get("href")
             if href:
                 self._href, self._text = href, []
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "head":
+            self._head = False
+            return
         if tag in _SKIP:
             self._skip = max(0, self._skip - 1)
             return
@@ -118,7 +131,7 @@ class _NoticeParser(HTMLParser):
             self._flush()
 
     def handle_data(self, data: str) -> None:
-        if self._skip:
+        if self._skip or self._head:
             return
         self._block.append(data)
         if self._href is not None:
@@ -137,13 +150,13 @@ def _unspace(text: str) -> str:
 _FILLER_RE = re.compile(
     r"\b(download|detailed|brief|window|short|advertisement|advt|notification|notice|hindi|english|new|pdf|kb|mb|"
     r"click|here|view|details?|read|more|biodata|application|form|link|file|size|open|tab|to|the|of|in|and|for|"
-    r"apply|online)\b|[\d()/\[\].,:;|&\-–]+",
+    r"apply|online)\b|[\d()/\[\].,:;|&\-–_]+",
     re.I,
 )
 
 
 def _tidy(text: str) -> str:
-    text = _unspace(text)
+    text = _unspace(text.replace("_", " "))  # "Advt.18/26_Hindi"
     text = re.sub(r"\[?\s*\(?\s*(?:pdf,?\s*)?\d+(?:\.\d+)?\s*(?:kb|mb)\s*\)?\s*\]?", "", text, flags=re.I)  # "(245 KB)"
     text = re.sub(r"\b(click here|to view (?:the )?detailed advertisement|download|view details|read more|"
                   r"open_in_new|opens in a (?:new )?tab|pdf size)\b\W*", "", text, flags=re.I)
@@ -151,7 +164,10 @@ def _tidy(text: str) -> str:
 
 
 def _is_generic(text: str) -> bool:
-    """True for link text that does not name the post: "Detailed Advertisement", "Download (Hindi / English)"."""
+    """True for link text that does not name the post: "Detailed Advertisement", "Download (Hindi / English)",
+    or a file name ("advt_security_assistant.pdf")."""
+    if re.fullmatch(r"\s*\S+\.(pdf|docx?|jpe?g|png)\s*", text, re.I):
+        return True
     t = _tidy(text)
     return len(t) < 15 or bool(_GENERIC_LINK_RE.match(t)) or len(_FILLER_RE.sub("", t).strip()) < 6
 
@@ -170,9 +186,14 @@ def _title(link_text: str, block: str, before: list[str]) -> str:
             return p[:300]
     for prev in reversed(before):
         p = _tidy(prev)
-        if len(p) >= 20:
+        if len(p) >= 20 and not _DATE_LINE_RE.match(p):
             return p[:300]
     return (rest or _tidy(link_text))[:300]
+
+
+# the details a job board prints after the post's name, inside the same link
+_LISTING_TAIL_RE = re.compile(r"\s+(?:location|apply by|posted on|last date|deadline|closing date)\s*:", re.I)
+_DATE_LINE_RE = re.compile(r"^(start|end|last|closing|opening|posting|publish\w*)\s*(dt|date)\b", re.I)
 
 
 def _first_date(text: str) -> date | None:
@@ -195,6 +216,8 @@ def items_from_notice_page(html: str, base_url: str, params: dict[str, str], tod
         raise FetchError("The notice page could not be read.") from exc
     org = params.get("name", "").split(" (")[0]
     include = re.compile(params["include"], re.I) if params.get("include") else None
+    # a job board's own page: every link whose address matches this pattern is one job
+    link_re = re.compile(params["link"], re.I) if params.get("link") else None
     host = urlparse(base_url).netloc
     seen: set[str] = set()
     by_title: dict[str, int] = {}
@@ -210,23 +233,33 @@ def items_from_notice_page(html: str, base_url: str, params: dict[str, str], tod
             continue  # a page on another site (an apply portal, a news site): not this body's notice
         if is_doc and _FORM_FILE_RE.search(url.split("?")[0]) and not re.search(r"advt|advertis|notif", url, re.I):
             continue  # an application form, not the advertisement
+        if link_re is not None:
+            if not link_re.search(url):
+                continue
+        if not text.strip() and not block.strip():
+            continue  # an icon link with no words around it: page furniture
         generic = _is_generic(text)
         # the words that describe this link: its own text, its block, and (for "Detailed Advertisement"
         # links) the heading above it
         title = _title(text, block, before)
         context = " ".join([*(before[-2:] if generic else []), block or text])
         about = f"{text} {title}"
-        if include is not None:
-            if not include.search(f"{about} {context}"):
+        if link_re is not None:
+            if _CLOSED_RE.search(about) or _NOT_A_JOB_RE.search(about) or len(_tidy(text)) < 4:
                 continue
-        elif not _JOB_RE.search(about) and not (is_doc and _JOB_RE.search(block)):
-            continue
-        if _SKIP_RE.search(about) or _NOT_A_JOB_RE.search(about) or _CLOSED_RE.search(f"{about} {block}"):
-            continue
-        words = re.findall(r"[A-Za-z]+", _tidy(text))
-        if not is_doc and len(words) <= _MENU_WORDS and not re.search(r"\d", text):
-            continue  # a menu entry ("Careers", "Faculty Recruitment", "Recruitment Notices")
-        if len(title) < 12:
+            title = _LISTING_TAIL_RE.split(title)[0].strip() or title
+        else:
+            if include is not None:
+                if not include.search(f"{about} {context}"):
+                    continue
+            elif not _JOB_RE.search(about) and not (is_doc and _JOB_RE.search(block)):
+                continue
+            if _SKIP_RE.search(about) or _NOT_A_JOB_RE.search(about) or _CLOSED_RE.search(f"{about} {block}"):
+                continue
+            words = re.findall(r"[A-Za-z]+", _tidy(text))
+            if not is_doc and len(words) <= _MENU_WORDS and not re.search(r"\d", text):
+                continue  # a menu entry ("Careers", "Faculty Recruitment", "Recruitment Notices")
+        if len(title) < (4 if link_re is not None else 12):
             continue
         years = [int(y) for y in _YEAR_RE.findall(f"{title} {url}")]
         if years and max(years) < today.year - 1:
@@ -240,7 +273,7 @@ def items_from_notice_page(html: str, base_url: str, params: dict[str, str], tod
             continue
         seen.add(url)
         item = JobItem(
-            source="notices",
+            source="listing" if link_re is not None else "notices",
             external_id=f"{host}:{url}"[:250],
             title=title,
             company=org,
@@ -277,3 +310,11 @@ def fetch_notices(client: httpx.Client, params: dict[str, str], query: Query) ->
         raise FetchError("The recruitment page is not a web page.")
     items = items_from_notice_page(resp.text[:3_000_000], str(resp.url), params)
     return FetchResult(items=items, complete=True, meta={"count": len(items)})
+
+
+def fetch_listing(client: httpx.Client, params: dict[str, str], query: Query) -> FetchResult:
+    """Every job on a job board's own list page (a third-party site: each job is then checked on the
+    hiring organisation's website). ``params["link"]`` is the pattern of the board's job links."""
+    if not params.get("link"):
+        raise FetchError("This job board has no job-link pattern set up.")
+    return fetch_notices(client, params, query)

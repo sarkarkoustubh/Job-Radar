@@ -172,6 +172,8 @@ export function emptyForm(): ProfileForm {
 export interface Company {
   id: number
   name: string
+  /** government: public sector, academic, UN · site: a job website · company: one employer's careers site */
+  kind: 'government' | 'site' | 'company'
   platform: string
   careersUrl: string | null
   logoUrl: string | null

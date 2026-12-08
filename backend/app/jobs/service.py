@@ -69,10 +69,21 @@ def seed_directory(db: Session) -> int:
     return added
 
 
+GOV_INDUSTRIES = {"Government jobs", "Academic & research", "International organisations"}
+
+
+def company_kind(c: Company) -> str:
+    """government (public sector, academic, UN), site (a job site) or company (one employer's careers site)."""
+    if c.industry in GOV_INDUSTRIES or c.platform in ("notices", "un", "usajobs"):
+        return "government"
+    return "site" if c.platform in SITE_PLATFORMS else "company"
+
+
 def serialize_company(c: Company, selected: bool = False) -> dict[str, Any]:
     return {
         "id": c.id,
         "name": c.name,
+        "kind": company_kind(c),
         "platform": PLATFORM_LABELS.get(c.platform, c.platform),
         "careersUrl": c.careers_url,
         "logoUrl": f"/api/companies/{c.id}/logo" if c.domain else None,
@@ -104,6 +115,16 @@ def select_companies(db: Session, profile_id: int, company_ids: list[int]) -> No
 def unselect_company(db: Session, profile_id: int, company_id: int) -> None:
     db.execute(delete(ProfileCompany).where(ProfileCompany.profile_id == profile_id, ProfileCompany.company_id == company_id))
     db.commit()
+
+
+def set_selected_companies(db: Session, profile_id: int, company_ids: list[int]) -> None:
+    """Make the user's list exactly these companies and sites."""
+    keep = set(company_ids)
+    gone = [cid for cid in selected_company_ids(db, profile_id) if cid not in keep]
+    if gone:
+        db.execute(delete(ProfileCompany).where(ProfileCompany.profile_id == profile_id,
+                                                ProfileCompany.company_id.in_(gone)))
+    select_companies(db, profile_id, company_ids)  # commits
 
 
 def search_directory(db: Session, q: str, limit: int = 40) -> list[Company]:
@@ -425,17 +446,30 @@ def site_companies(db: Session) -> list[Company]:
 
 
 SITES_PATH = Path(__file__).with_name("sites.json")
+# Why a site in the list is not read automatically (its "terms" or "access" in sites.json).
 _LINK_REASON = {
     "forbidden": "This site's terms do not allow automated reading. The search opens on the site itself.",
-    None: "This site has no public job feed that can be read. The search opens on the site itself.",
+    "robots": "This site asks automated tools not to read its job pages (robots.txt). The search opens on the site itself.",
+    "blocked": "This site blocks automated visitors with a security check. The search opens on the site itself.",
+    "login": "This site shows its jobs only after signing in. The search opens on the site itself.",
+    "key": "This site's job feed needs a developer key that is not set up yet. The search opens on the site itself.",
+    "down": "This site did not answer properly when it was checked. The search opens on the site itself.",
+    "broken": "This site's public feed leaves out the job titles. The search opens on the site itself.",
+    None: "This site builds its job list in the browser and has no public feed that can be read. "
+          "The search opens on the site itself.",
 }
+# Job-board APIs read on every search when their developer key is set (see connectors/boards.py).
+_BOARD_SITES = {"adzuna.com": "adzuna", "jooble.org": "jooble"}
+# Shared parents under which each site is its own (eu-careers.europa.eu is not euraxess.ec.europa.eu).
+_SECOND_LEVEL = ("co", "gov", "nic", "ac", "org", "net", "edu", "res", "bank", "govt", "com", "europa", "gc")
 
 
 def _site_key(url_or_domain: str) -> str:
-    host = re.sub(r"^https?://", "", (url_or_domain or "").lower()).split("/")[0].split(":")[0]
+    first = (url_or_domain or "").strip().lower().split()[:1]  # a feed source may list several URLs
+    host = re.sub(r"^https?://", "", first[0] if first else "").split("/")[0].split(":")[0]
     host = re.sub(r"^www\.", "", host)
     parts = host.split(".")
-    if len(parts) >= 3 and parts[-2] in ("co", "gov", "nic", "ac", "org", "net", "edu", "res", "bank", "govt", "com"):
+    if len(parts) >= 3 and parts[-2] in _SECOND_LEVEL:
         return ".".join(parts[-3:])
     return ".".join(parts[-2:])
 
@@ -451,10 +485,18 @@ def site_catalogue(db: Session) -> dict[str, Any]:
             by_site.setdefault(key, []).append(c)
     sites = []
     used: set[int] = set()
+    boards = set(configured_boards())
     for s in catalogue:
-        matches = [c for c in by_site.get(_site_key(s["domain"]), []) if c.platform != "usajobs" or usajobs_configured()]
+        # the site itself, and the other addresses it publishes its vacancies on ("alsoAt")
+        keys = dict.fromkeys(_site_key(d) for d in [s["domain"], *(s.get("alsoAt") or [])])
+        matches = [c for k in keys for c in by_site.get(k, []) if c.platform != "usajobs" or usajobs_configured()]
+        matches = list({c.id: c for c in matches}.values())
         entry = {k: s.get(k) for k in ("name", "domain", "url", "category", "bestFor", "reliability")}
-        if matches and s.get("terms") != "forbidden":
+        board = _BOARD_SITES.get(_site_key(s["domain"]))
+        if board in boards and s.get("terms") != "forbidden":
+            entry.update({"mode": "auto", "companyIds": [], "status": "new", "statusMessage": None, "jobCount": None,
+                          "lastFetchedAt": None})
+        elif matches and s.get("terms") != "forbidden":
             used.update(c.id for c in matches)
             entry.update({
                 "mode": "auto", "companyIds": [c.id for c in matches],
@@ -467,7 +509,8 @@ def site_catalogue(db: Session) -> dict[str, Any]:
         else:
             entry.update({"mode": "link", "searchUrl": s.get("searchUrl")
                           or f"https://www.google.com/search?q=site%3A{s['domain'].split('/')[0]}+{{q}}+jobs",
-                          "reason": _LINK_REASON.get(s.get("terms"), _LINK_REASON[None])})
+                          "reason": _LINK_REASON.get(s.get("terms") if s.get("terms") == "forbidden" else s.get("access"),
+                                                     _LINK_REASON[None])})
         sites.append(entry)
     # job sites in the directory that the list does not name (official notice boards, free job APIs)
     for c in site_companies(db):
@@ -628,6 +671,10 @@ def search_jobs(
     name_of = {c.id: c.name for c in companies}
     today = date.today()
     today_iso = today.isoformat()
+    if posted_within_days:
+        # the chosen time range bounds the whole search (and so which jobs are checked first)
+        cutoff = (today - timedelta(days=posted_within_days)).isoformat()
+        posted_from = max(posted_from or cutoff, cutoff)
 
     # 1. base result: keyword, location, remote, date range; then one entry per job
     kept: list[JobPosting] = []
@@ -736,12 +783,14 @@ def search_jobs(
         relevance = 2 if words and hits == len(words) else 1 if hits else 0
         scored.append((j, feat, fit, relevance, others, elig))
 
-    elig_rank = {"eligible": 3, "check": 2, "unknown": 1, "pending": 1, "no_profile": 1, "not_eligible": 0}
+    elig_rank = {"eligible": 4, "check": 3, "unknown": 2, "pending": 2, "no_profile": 2, "not_eligible": 1, "closed": 0}
     if sort == "newest":
         scored.sort(key=lambda x: x[0].posted_at or "", reverse=True)
     elif sort == "match":
-        scored.sort(key=lambda x: (elig_rank.get((x[5] or {}).get("status", ""), 1), (x[2] or {}).get("score", -1),
-                                   x[0].posted_at or ""), reverse=True)
+        # eligible first, then likely eligible, then not stated, then not eligible; in each group the best
+        # match with the profile first (then title matches for the keywords, then newest)
+        scored.sort(key=lambda x: (elig_rank.get((x[5] or {}).get("status", ""), 2), (x[2] or {}).get("score", -1),
+                                   x[3], _job_day(x[0])), reverse=True)
     else:  # relevance: title matches first, then eligibility and match score, then newest
         scored.sort(key=lambda x: (x[3], elig_rank.get((x[5] or {}).get("status", ""), 1), (x[2] or {}).get("score", -1),
                                    x[0].posted_at or ""), reverse=True)

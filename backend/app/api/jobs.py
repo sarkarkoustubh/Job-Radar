@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.api.profiles import ensure_default_profile
 from app.db.database import get_db
 from app.db.models import Company, Profile, SavedSearch
+from app.jobs.connectors.apis import usajobs_configured
 from app.jobs.connectors.boards import configured_boards
 from app.jobs.detect import detect_source, discover_source, guess_company_name
 from app.jobs.logos import clean_domain, get_logo
@@ -33,6 +34,7 @@ from app.jobs.service import (
     select_companies,
     selected_company_ids,
     serialize_company,
+    set_selected_companies,
     site_catalogue,
     unselect_company,
     job_detail,
@@ -59,7 +61,8 @@ def list_companies(
 ) -> list[dict[str, Any]]:
     """Search the company directory by name (built-in companies plus ones users added)."""
     chosen = set(selected_company_ids(db, _profile_id(db, profile_id)))
-    return [serialize_company(c, c.id in chosen) for c in search_directory(db, q, limit)]
+    return [serialize_company(c, c.id in chosen) for c in search_directory(db, q, limit)
+            if c.platform != "usajobs" or usajobs_configured()]  # needs a developer key to be read
 
 
 @companies_router.get("/selected")
@@ -78,6 +81,14 @@ class SelectPayload(BaseModel):
 def add_selected(payload: SelectPayload, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     pid = _profile_id(db, payload.profile_id)
     select_companies(db, pid, payload.company_ids)
+    return list_selected(pid, db)
+
+
+@companies_router.put("/selected")
+def replace_selected(payload: SelectPayload, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    """Make the user's list exactly these companies and job sites (the source chooser saves this way)."""
+    pid = _profile_id(db, payload.profile_id)
+    set_selected_companies(db, pid, payload.company_ids)
     return list_selected(pid, db)
 
 

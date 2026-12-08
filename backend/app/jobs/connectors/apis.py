@@ -264,6 +264,44 @@ def fetch_usajobs(client: httpx.Client, params: dict[str, str], query: Query) ->
     return FetchResult(items=[i for i in items if i.url and i.title], complete=False)
 
 
+# --------------------------------------------------------------------------- MyCareersFuture (Singapore)
+
+MCF_PAGES = 3  # 100 jobs a page
+
+
+def fetch_mycareersfuture(client: httpx.Client, params: dict[str, str], query: Query) -> FetchResult:
+    """MyCareersFuture, Singapore's national jobs portal (Workforce Singapore): its public job API,
+    searched with the user's keywords (newest jobs when there are none)."""
+    items: list[JobItem] = []
+    for page in range(MCF_PAGES):
+        q = {"limit": "100", "page": str(page), "search": query.keywords.strip()}
+        data = get_json(client, "https://api.mycareersfuture.gov.sg/v2/jobs?" + urlencode({k: v for k, v in q.items() if v}))
+        rows = data.get("results") or []
+        for j in rows:
+            meta = j.get("metadata") or {}
+            company = (j.get("hiringCompany") or {}).get("name") or (j.get("postedCompany") or {}).get("name") or ""
+            pay = j.get("salary") or {}
+            period = ((pay.get("type") or {}).get("salaryType") or "").lower()
+            districts = (j.get("address") or {}).get("districts") or []
+            area = ", ".join(d.get("location", "") for d in districts if d.get("location") and d.get("location") != "Islandwide")
+            if ((j.get("status") or {}).get("jobStatus") or "Open") != "Open":
+                continue
+            items.append(JobItem(
+                source="mycareersfuture", external_id=f"mcf:{j.get('uuid')}", title=strip_tags(j.get("title")),
+                company=strip_tags(company).title() if company.isupper() else strip_tags(company),
+                location=f"{area}, Singapore" if area else "Singapore",
+                employment_type=", ".join(x.get("employmentType", "") for x in j.get("employmentTypes") or []) or None,
+                department=", ".join(x.get("category", "") for x in j.get("categories") or []) or None,
+                salary=None if meta.get("isHideSalary") else _salary(pay.get("minimum"), pay.get("maximum"), "SGD", period),
+                url=meta.get("jobDetailsUrl") or "", description=html_to_text(j.get("description")) or None,
+                posted_at=to_date(meta.get("newPostingDate") or meta.get("originalPostingDate")),
+                apply_by=to_date(meta.get("expiryDate")),
+            ))
+        if len(rows) < 100:
+            break
+    return FetchResult(items=[i for i in items if i.url and i.title], complete=False)
+
+
 API_FETCHERS = {
     "remotive": fetch_remotive,
     "arbeitnow": fetch_arbeitnow,
@@ -274,9 +312,11 @@ API_FETCHERS = {
     "un": fetch_un_careers,
     "hn": fetch_hn_hiring,
     "usajobs": fetch_usajobs,
+    "mycareersfuture": fetch_mycareersfuture,
 }
 API_LABELS = {
     "remotive": "Remotive", "arbeitnow": "Arbeitnow", "remoteok": "Remote OK", "himalayas": "Himalayas",
     "jobicy": "Jobicy", "workingnomads": "Working Nomads", "un": "UN Careers", "hn": "Hacker News",
-    "usajobs": "USAJOBS", "notices": "Official notice board",
+    "usajobs": "USAJOBS", "notices": "Official notice board", "mycareersfuture": "MyCareersFuture",
+    "listing": "Job board page",
 }
