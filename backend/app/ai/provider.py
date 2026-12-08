@@ -1,4 +1,4 @@
-"""Swappable AI provider abstraction supporting Gemini API + deterministic offline fallback."""
+"""Swappable AI provider: Gemini first, NVIDIA NIM as the fallback, and None (rules) when both are unavailable."""
 
 from __future__ import annotations
 
@@ -6,11 +6,32 @@ import json
 import logging
 import os
 import re
+import time
 from typing import Any
 
+from app.ai import nvidia
 from app.config import DEFAULT_GEMINI_MODEL, settings
 
 logger = logging.getLogger(__name__)
+
+GEMINI_PAUSE_SECONDS = 60  # after a failed Gemini call (often "busy"), go straight to the fallback for a while
+_gemini_paused_until: float = 0.0
+
+
+def _pause_gemini() -> None:
+    global _gemini_paused_until
+    _gemini_paused_until = time.time() + GEMINI_PAUSE_SECONDS
+
+
+def _schema_hint(response_schema: Any) -> str:
+    """The JSON shape for models that cannot take a schema directly."""
+    if response_schema is not None and hasattr(response_schema, "model_json_schema"):
+        try:
+            return "\n\nReturn only JSON that follows this JSON schema:\n" + json.dumps(
+                response_schema.model_json_schema(), separators=(",", ":"))
+        except Exception:
+            pass
+    return "\n\nReturn only JSON, with no other text."
 
 try:
     from google import genai
@@ -85,17 +106,24 @@ class AIProvider:
         self._client: Any | None = None
 
     @property
-    def is_configured(self) -> bool:
-        """True when a non-empty Gemini API key and the google-genai SDK are available."""
+    def gemini_configured(self) -> bool:
+        """True when a Gemini key and the google-genai SDK are available."""
         return bool(self.api_key and _HAS_GENAI_SDK)
 
     @property
+    def is_configured(self) -> bool:
+        """True when Gemini or the NVIDIA fallback can be used."""
+        return self.gemini_configured or nvidia.is_configured()
+
+    @property
     def mode(self) -> str:
-        """Return active provider mode ('gemini' or 'deterministic_fallback')."""
-        return "gemini" if self.is_configured else "deterministic_fallback"
+        """'gemini', 'gemini+nvidia', 'nvidia' or 'deterministic_fallback'."""
+        parts = [name for name, ok in (("gemini", self.gemini_configured), ("nvidia", nvidia.is_configured())) if ok]
+        return "+".join(parts) or "deterministic_fallback"
 
     def _get_client(self) -> Any | None:
-        if not self.is_configured:
+        """The Gemini client, or None when Gemini is not set up or paused after a failure."""
+        if not self.gemini_configured or time.time() < _gemini_paused_until:
             return None
         if self._client is None:
             self._client = genai.Client(api_key=self.api_key)
@@ -115,6 +143,37 @@ class AIProvider:
         the parsed Pydantic instance (when populated by SDK) or parsed JSON dict/list.
         ``attachments`` are (bytes, mime_type) pairs, e.g. a PDF or image the model should read.
         """
+        out = self._gemini_json(prompt, response_schema, system_instruction, temperature, attachments)
+        if out is not None:
+            return out
+        return self._nvidia_json(prompt, response_schema, system_instruction, temperature, attachments)
+
+    def _nvidia_json(self, prompt: str, response_schema: Any, system_instruction: str | None,
+                     temperature: float, attachments: list[tuple[bytes, str]] | None) -> Any | None:
+        raw = nvidia.chat(prompt + _schema_hint(response_schema), system_instruction=system_instruction,
+                          temperature=temperature, attachments=attachments, json_mode=True)
+        if not raw:
+            return None
+        try:
+            data = json.loads(_strip_json_fences(raw))
+        except ValueError:
+            m = re.search(r"\{.*\}", raw, flags=re.DOTALL)  # JSON with some text around it
+            try:
+                data = json.loads(m.group(0)) if m else None
+            except ValueError:
+                data = None
+        if data is None:
+            logger.warning("NVIDIA reply was not JSON; using the rule-based result.")
+            return None
+        if response_schema is not None and hasattr(response_schema, "model_validate") and isinstance(data, dict):
+            try:
+                return response_schema.model_validate(data)
+            except Exception:
+                return data  # callers also accept a plain dict
+        return data
+
+    def _gemini_json(self, prompt: str, response_schema: Any, system_instruction: str | None,
+                     temperature: float, attachments: list[tuple[bytes, str]] | None) -> Any | None:
         client = self._get_client()
         if client is None or genai_types is None:
             return None
@@ -156,7 +215,8 @@ class AIProvider:
                 return response_schema.model_validate(data)
             return data
         except Exception as exc:
-            logger.warning("Gemini generate_json failed (%s); falling back to deterministic logic.", exc)
+            logger.warning("Gemini generate_json failed (%s); trying the fallback.", exc)
+            _pause_gemini()
             return None
 
     def generate_text(
@@ -165,7 +225,13 @@ class AIProvider:
         system_instruction: str | None = None,
         temperature: float = 0.2,
     ) -> str | None:
-        """Generate plain text using Gemini, or return None if unconfigured/failed."""
+        """Generate plain text using Gemini (or the NVIDIA fallback), or return None if unconfigured/failed."""
+        out = self._gemini_text(prompt, system_instruction, temperature)
+        if out is not None:
+            return out
+        return nvidia.chat(prompt, system_instruction=system_instruction, temperature=temperature)
+
+    def _gemini_text(self, prompt: str, system_instruction: str | None, temperature: float) -> str | None:
         client = self._get_client()
         if client is None or genai_types is None:
             return None
@@ -183,7 +249,8 @@ class AIProvider:
             raw_text = getattr(response, "text", None) or ""
             return raw_text.strip() or None
         except Exception as exc:
-            logger.warning("Gemini generate_text failed (%s); falling back to deterministic logic.", exc)
+            logger.warning("Gemini generate_text failed (%s); trying the fallback.", exc)
+            _pause_gemini()
             return None
 
     def ocr_image_bytes(
@@ -192,16 +259,17 @@ class AIProvider:
         mime_type: str = "image/png",
         prompt: str | None = None,
     ) -> str | None:
-        """Extract verbatim text from a scanned document image using Gemini Vision."""
-        client = self._get_client()
-        if client is None or genai_types is None or not image_bytes:
+        """Extract verbatim text from a scanned document image using Gemini Vision (or the NVIDIA fallback)."""
+        if not image_bytes:
             return None
-
         ocr_prompt = prompt or (
             "Extract all text verbatim from this official recruitment advertisement page. "
             "Preserve headings, advertisement numbers, post titles, tables, vacancy counts, "
             "pay levels, eligibility criteria, dates, and URLs accurately."
         )
+        client = self._get_client()
+        if client is None or genai_types is None:
+            return nvidia.chat(ocr_prompt, temperature=0.0, attachments=[(image_bytes, mime_type)])
         try:
             part = genai_types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
             config = genai_types.GenerateContentConfig(temperature=0.0)
@@ -213,8 +281,9 @@ class AIProvider:
             text = getattr(response, "text", None) or ""
             return text.strip() or None
         except Exception as exc:
-            logger.warning("Gemini Vision OCR failed (%s).", exc)
-            return None
+            logger.warning("Gemini Vision OCR failed (%s); trying the fallback.", exc)
+            _pause_gemini()
+            return nvidia.chat(ocr_prompt, temperature=0.0, attachments=[(image_bytes, mime_type)])
 
     def ocr_pdf_bytes(self, pdf_bytes: bytes, max_pages: int = 25) -> str | None:
         """Render scanned PDF pages via PyMuPDF and run Gemini Vision OCR per page."""

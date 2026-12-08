@@ -28,7 +28,7 @@ Read before larger changes: [docs/RESUME_PARSER.md](docs/RESUME_PARSER.md) (pars
 ## Commands (run from the repo root)
 
 ```powershell
-.venv\Scripts\python.exe -m pytest -q                         # 126 tests, offline (network blocked), ~6 s
+.venv\Scripts\python.exe -m pytest -q                         # 130 tests, offline (network blocked), ~6 s
 cd backend; ..\.venv\Scripts\python.exe -m tests.resume_eval  # per-field accuracy on 14 sample resumes
 $env:PYTHONPATH = "backend"; .venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 npm.cmd --prefix frontend run dev                             # :5173, proxies /api to :8000
@@ -65,9 +65,10 @@ backend/app/
                      rules.py (rule parser) · ai.py (Gemini reading) · merge.py (AI + rules, grounding) ·
                      form.py (→ the spec's form: dropdowns, confidence, warnings) · derive.py (form → facts) ·
                      taxonomy.py (degree/exam/city lists) · parser.py (entry point) · models.py
-  ai/provider.py     Gemini wrapper (returns None when no key or on failure), get_configured_api_key
+  ai/provider.py     AI wrapper: Gemini first, then the NVIDIA fallback (ai/nvidia.py, NVIDIA_API_KEY);
+                     returns None (rules take over) when neither is set up or both fail
   db/                database.py, models.py (Profile, Setting, Company, ProfileCompany, JobPosting, JobInsight, SavedSearch)
-backend/tests/       conftest.py (no keys, no network, temp SQLite) · test_resume_parser.py · test_jobs.py · test_matching.py · test_insights.py · test_phase4.py ·
+backend/tests/       conftest.py (no keys, no network, temp SQLite) · test_resume_parser.py · test_jobs.py · test_matching.py · test_insights.py · test_phase4.py · test_ai_fallback.py ·
                      resume_samples.py · resume_eval.py
 frontend/src/        App.tsx · api/client.ts · types/api.ts · pages/ (Welcome, ProfileFormPage, JobsPage) ·
                      components/Layout.tsx · components/form/fields.tsx · components/jobs/ (CompanyPicker, JobDetailPanel,
@@ -84,7 +85,7 @@ frontend/src/        App.tsx · api/client.ts · types/api.ts · pages/ (Welcome
    never auto-filled. A stated value goes into `FormFill.suggestions` only.
 4. **The user has the last word.** Everything filled is editable; uncertain values are listed in
    `needsVerification` and shown with a Check marker.
-5. **The Gemini key is developer-only.** It comes from `GEMINI_API_KEY` (environment or `.env`). Never show it,
+5. **AI keys are developer-only.** `GEMINI_API_KEY` and the fallback `NVIDIA_API_KEY` come from the environment or `.env`. Never show it,
    mention Gemini/AI in the user-facing UI, or add an endpoint that returns or sets it. Never log it.
 6. **Job sources are read politely.** Only public job feeds and pages; an honest user agent (no browser
    impersonation); robots.txt is respected for pages read directly; user-supplied URLs must be public
