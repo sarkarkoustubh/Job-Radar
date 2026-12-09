@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Building2, CalendarRange, Check, ChevronDown, Globe2, Landmark, Layers, Link2, Loader2, Pencil, Search, Sparkles, X } from 'lucide-react'
 import { api, ApiError } from '../../api/client'
 import type { Company } from '../../types/api'
 import { CompanyLogo } from './CompanyLogo'
 import { DaysSlider } from './Filters'
+import { tiltProps } from './tilt'
 
 const SECTIONS: { kind: Company['kind']; title: string; hint: string; icon: typeof Landmark }[] = [
   {
@@ -194,12 +195,13 @@ export function SourceChooser({
                 role="tab"
                 aria-selected={on}
                 onClick={() => switchMode(m.id)}
-                className={`flex flex-col rounded-xl border p-4 text-left transition-colors ${
-                  on ? 'border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500' : 'border-slate-200 bg-white hover:border-indigo-200 hover:bg-slate-50'
+                {...tiltProps}
+                className={`card-3d flex flex-col rounded-xl p-4 text-left ${
+                  on ? '!border-indigo-500 !bg-indigo-50/70 ring-1 ring-indigo-500' : ''
                 }`}
               >
                 <span className="flex items-start justify-between">
-                  <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${on ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>
+                  <span className={`card-3d-pop flex h-10 w-10 items-center justify-center rounded-xl ${on ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>
                     <m.icon className="h-5 w-5" />
                   </span>
                   <span className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${on ? 'border-indigo-600' : 'border-slate-300'}`}>
@@ -287,7 +289,7 @@ export function SourceChooser({
         </div>
       )}
 
-      <div className={`max-h-[300px] overflow-y-auto px-5 py-4 ${!chosen || (mode !== 'custom' && !open && !q) ? 'hidden' : ''}`}>
+      <div className={`max-h-[460px] overflow-y-auto px-5 py-4 ${!chosen || (mode !== 'custom' && !open && !q) ? 'hidden' : ''}`}>
         {directory === null ? (
           <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading the list…
@@ -370,6 +372,18 @@ function SourceColumn({
   wide: boolean
 }) {
   const n = list.filter((c) => picked.has(c.id)).length
+  const groups = useMemo(() => {
+    const clean = (c: Company) => c.name.replace(/\s*\((official)\)\s*$/i, '')
+    const sorted = [...list].sort((x, y) => clean(x).localeCompare(clean(y), undefined, { sensitivity: 'base' }))
+    if (sorted.length < 24) return [['', sorted]] as [string, Company[]][]
+    const m = new Map<string, Company[]>()
+    for (const c of sorted) {
+      const ch = clean(c).trim().charAt(0).toUpperCase()
+      const k = /[A-Z]/.test(ch) ? ch : '#'
+      m.set(k, [...(m.get(k) ?? []), c])
+    }
+    return [...m.entries()]
+  }, [list])
   return (
     <section className="min-w-0">
       <button
@@ -381,28 +395,35 @@ function SourceColumn({
         <Tick checked={n === list.length} partial={n > 0 && n < list.length} />
         {title} <span className="font-normal normal-case tracking-normal">({n}/{list.length})</span>
       </button>
-      <ul className={wide ? 'sm:columns-2 sm:gap-x-6 xl:columns-3' : ''}>
-        {list.map((c) => {
-          const on = picked.has(c.id)
-          return (
-            <li key={c.id} className="break-inside-avoid">
-              <button
-                type="button"
-                onClick={() => setMany([c], !on)}
-                title={c.status === 'error' && c.statusMessage ? `${c.name}: ${c.statusMessage}` : c.name}
-                className={`flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors ${
-                  on ? 'bg-indigo-50 text-slate-900' : 'text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <Tick checked={on} />
-                <CompanyLogo name={c.name} logoUrl={c.logoUrl} size="xs" />
-                <span className="min-w-0 flex-1 truncate">{c.name.replace(/\s*\((official)\)\s*$/i, '')}</span>
-                {c.status === 'error' && <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
+      {groups.map(([letter, items]) => (
+        <div key={letter} className="mb-3 last:mb-0">
+          {groups.length > 1 && (
+            <div className="sticky top-0 z-10 -mx-1 mb-1.5 bg-white/95 px-1 py-0.5 text-xs font-bold text-indigo-600 backdrop-blur">{letter}</div>
+          )}
+          <ul className={`grid gap-1.5 ${wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'}`}>
+            {items.map((c) => {
+              const on = picked.has(c.id)
+              return (
+                <li key={c.id} className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setMany([c], !on)}
+                    title={c.status === 'error' && c.statusMessage ? `${c.name}: ${c.statusMessage}` : c.name}
+                    className={`flex w-full min-w-0 items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-sm transition-all duration-150 hover:-translate-y-px hover:shadow-sm ${
+                      on ? 'border-indigo-300 bg-indigo-50 text-slate-900' : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Tick checked={on} />
+                    <CompanyLogo name={c.name} logoUrl={c.logoUrl} size="xs" />
+                    <span className="min-w-0 flex-1 truncate">{c.name.replace(/\s*\((official)\)\s*$/i, '')}</span>
+                    {c.status === 'error' && <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
     </section>
   )
 }
@@ -418,8 +439,9 @@ function SourceGrid({ list, picked, setMany }: { list: Company[]; picked: Set<nu
               type="button"
               onClick={() => setMany([c], !on)}
               title={c.status === 'error' && c.statusMessage ? `${c.name}: ${c.statusMessage}` : c.name}
-              className={`flex w-full min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors ${
-                on ? 'border-indigo-200 bg-indigo-50/70 text-slate-900' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+              {...tiltProps}
+              className={`card-3d flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm [--lift-hover:-3px] ${
+                on ? '!border-indigo-300 !bg-indigo-50/70 text-slate-900' : 'text-slate-700'
               }`}
             >
               <Tick checked={on} />

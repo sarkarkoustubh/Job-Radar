@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowRight, FileText, Loader2, PencilLine, UploadCloud } from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import type { ProfileSummary } from '../types/api'
+import { tiltProps } from '../components/jobs/tilt'
 
 const ACCEPT = '.pdf,.docx,.txt,.md,.rtf,.png,.jpg,.jpeg,.webp'
 const MAX_BYTES = 10 * 1024 * 1024
@@ -73,8 +74,9 @@ export function Welcome() {
             setDragOver(false)
             if (!parsing) handleFile(e.dataTransfer.files?.[0])
           }}
-          className={`card group cursor-pointer p-6 text-left transition-all hover:shadow-card-hover focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
-            dragOver ? 'border-indigo-400 bg-indigo-50/40' : 'hover:border-indigo-300'
+          {...tiltProps}
+          className={`card-3d group rounded-xl p-6 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
+            dragOver ? '!border-indigo-400 !bg-indigo-50/40' : ''
           }`}
         >
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
@@ -112,7 +114,8 @@ export function Welcome() {
           type="button"
           onClick={() => navigate('/profile', { state: { manual: true } })}
           disabled={Boolean(parsing)}
-          className="card group p-6 text-left transition-all hover:border-slate-300 hover:shadow-card-hover focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:opacity-60"
+          {...tiltProps}
+          className="card-3d group rounded-xl p-6 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 disabled:opacity-60"
         >
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
             <PencilLine className="h-5 w-5" />

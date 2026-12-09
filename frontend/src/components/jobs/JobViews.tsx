@@ -4,6 +4,7 @@ import { CompanyLogo } from './CompanyLogo'
 import { matchTone, MatchRing } from './Match'
 import { EligibilityPill, VerifyBadge } from './Official'
 import { postedLabel } from './format'
+import { tiltProps } from './tilt'
 
 export type ViewMode = 'list' | 'grid' | 'tiles' | 'compact'
 
@@ -98,13 +99,14 @@ export function JobTile({ job, tile, onOpen }: { job: JobSummary; tile: boolean;
     <button
       type="button"
       onClick={onOpen}
-      className={`card group flex h-full w-full flex-col p-4 transition-all hover:border-indigo-300 hover:shadow-card-hover focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
+      {...tiltProps}
+      className={`card-3d group flex h-full w-full flex-col rounded-xl p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
         tile ? 'items-center text-center' : 'text-left'
       }`}
     >
       {tile ? (
         <>
-          <div className="relative">
+          <div className="card-3d-pop relative">
             <CompanyLogo name={job.company} logoUrl={job.logoUrl} size="lg" />
             {m && (
               <span className={`absolute -bottom-2 -right-4 rounded-full px-1.5 py-0.5 text-[11px] font-semibold ring-2 ring-white ${matchTone(m.score).bg} ${matchTone(m.score).text}`}>
@@ -118,12 +120,18 @@ export function JobTile({ job, tile, onOpen }: { job: JobSummary; tile: boolean;
       ) : (
         <>
           <div className="flex w-full items-start gap-3">
-            <CompanyLogo name={job.company} logoUrl={job.logoUrl} size="md" />
+            <span className="card-3d-pop">
+              <CompanyLogo name={job.company} logoUrl={job.logoUrl} size="md" />
+            </span>
             <div className="min-w-0 flex-1">
               <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug text-slate-900 group-hover:text-indigo-700">{job.title}</h3>
               <p className="mt-0.5 line-clamp-1 text-sm font-medium text-slate-600">{job.company}</p>
             </div>
-            {m && <MatchRing match={m} size={44} />}
+            {m && (
+              <span className="card-3d-pop">
+                <MatchRing match={m} size={44} />
+              </span>
+            )}
           </div>
         </>
       )}
@@ -180,7 +188,7 @@ export function JobRow({ job, onOpen }: { job: JobSummary; onOpen: () => void })
   const m = job.match
   const posted = postedLabel(job.postedAt)
   return (
-    <button type="button" onClick={onOpen} className="group flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50 focus:bg-slate-50 focus:outline-none">
+    <button type="button" onClick={onOpen} className="group flex w-full items-center gap-3 px-4 py-2.5 text-left transition-all duration-150 hover:translate-x-1 hover:bg-indigo-50/50 hover:shadow-[inset_3px_0_0_0_theme(colors.indigo.500)] focus:bg-slate-50 focus:outline-none">
       <CompanyLogo name={job.company} logoUrl={job.logoUrl} size="sm" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-slate-900 group-hover:text-indigo-700">{job.title}</span>

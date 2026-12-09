@@ -14,6 +14,76 @@
     @apply bg-white border border-slate-200/90 rounded-xl shadow-card;
   }
 
+  /* A card that lifts, tilts towards the pointer (see components/jobs/tilt.ts) and catches the light. */
+  .card-3d {
+    @apply relative cursor-pointer border border-slate-200/90 bg-white;
+    transform-style: preserve-3d;
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px));
+    transition: transform 0.16s ease-out, box-shadow 0.25s ease, border-color 0.2s ease;
+    will-change: transform;
+    box-shadow:
+      0 1px 2px rgba(15, 23, 42, 0.06),
+      0 6px 12px -4px rgba(15, 23, 42, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  /* a faint photo behind the card: a white veil keeps ~22% of the picture */
+  .card-3d {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.78)), var(--bg-img, url('/bg/sky.jpg'));
+    background-size: cover;
+    background-position: center;
+  }
+  .card-3d:nth-child(5n + 2) { --bg-img: url('/bg/office.jpg'); }
+  .card-3d:nth-child(5n + 3) { --bg-img: url('/bg/gov.jpg'); }
+  .card-3d:nth-child(5n + 4) { --bg-img: url('/bg/abs.jpg'); }
+  .card-3d:nth-child(5n) { --bg-img: url('/bg/land.jpg'); }
+  .card-3d:nth-child(7n + 1) { --bg-img: url('/bg/g1.svg'); }
+  .card-3d:nth-child(7n + 3) { --bg-img: url('/bg/g2.svg'); }
+  .card-3d:nth-child(7n + 5) { --bg-img: url('/bg/g3.svg'); }
+  .card-3d:nth-child(7n + 6) { --bg-img: url('/bg/g4.svg'); }
+  .card-3d:hover,
+  .card-3d:focus-visible {
+    --lift: var(--lift-hover, -6px);
+    @apply border-indigo-300;
+    box-shadow:
+      0 2px 4px rgba(15, 23, 42, 0.06),
+      0 14px 26px -8px rgba(79, 70, 229, 0.25),
+      0 30px 50px -16px rgba(15, 23, 42, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+  .card-3d:active {
+    --lift: -2px;
+    transition-duration: 0.08s;
+  }
+  .card-3d::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgba(129, 140, 248, 0.16), transparent 55%);
+  }
+  .card-3d:hover::after {
+    opacity: 1;
+  }
+  /* parts of a card that stand out from it */
+  .card-3d-pop {
+    transform: translateZ(26px);
+    transition: transform 0.2s ease-out;
+  }
+  @media (hover: none), (prefers-reduced-motion: reduce) {
+    .card-3d,
+    .card-3d:hover,
+    .card-3d:focus-visible,
+    .card-3d:active {
+      transform: none;
+    }
+    .card-3d-pop {
+      transform: none;
+    }
+  }
+
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed;
   }

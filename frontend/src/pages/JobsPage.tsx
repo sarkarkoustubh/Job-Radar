@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { applyByLabel, JobRow, JobTile, loadView, ViewSwitcher, viewListClass, type ViewMode } from '../components/jobs/JobViews'
+import { tiltProps } from '../components/jobs/tilt'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Bell, BellRing, Briefcase, CalendarClock, Clock, GraduationCap, Globe2, Loader2, MapPin, RefreshCw, Search, Sparkles, X } from 'lucide-react'
 import { api, ApiError } from '../api/client'
@@ -601,7 +602,8 @@ function JobCard({ job, onOpen }: { job: JobSummary; onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="card group block w-full p-5 text-left transition-all hover:border-indigo-300 hover:shadow-card-hover focus:outline-none focus:ring-2 focus:ring-indigo-400"
+      {...tiltProps}
+      className="card-3d group block w-full rounded-xl p-5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
     >
       <div className="flex items-start gap-3">
         <CompanyLogo name={job.company} logoUrl={job.logoUrl} size="lg" />

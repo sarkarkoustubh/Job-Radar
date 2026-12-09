@@ -105,12 +105,13 @@ def remove_selected(company_id: int, profile_id: int | None = None, db: Session 
 
 @companies_router.get("/{company_id}/logo", include_in_schema=False)
 def company_logo(company_id: int, db: Session = Depends(get_db)) -> FileResponse:
-    """The company's logo (from its own website, cached). 404 when it has none; the UI then shows initials."""
+    """The company's logo (from its own website, cached on disk). 404 when it has none; the UI then shows initials.
+    Browsers revalidate it (no-cache): a company id can mean another company after a database change."""
     company = db.get(Company, company_id)
     path = get_logo(company.domain, company.name) if company is not None else None
     if path is None:
         raise HTTPException(status_code=404, detail="No logo")
-    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-cache"})
 
 
 class CustomPayload(BaseModel):
