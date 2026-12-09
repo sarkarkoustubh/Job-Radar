@@ -43,6 +43,9 @@ class Profile(Base):
     is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # the Supabase Auth user this profile belongs to (sign-in on); empty for the local single-user profile
     auth_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    # details asked once after the first sign-in (api/account.py); the rest of the app opens when completed
+    account_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    account_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     who_i_am_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
     what_i_want_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
@@ -56,6 +59,12 @@ class Profile(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )
+
+    def get_account(self) -> dict[str, Any] | None:
+        return json.loads(self.account_json) if self.account_json else None
+
+    def set_account(self, data: dict[str, Any]) -> None:
+        self.account_json = json.dumps(data, ensure_ascii=False)
 
     def get_who_i_am(self) -> ProfileWhoIAm:
         return ProfileWhoIAm.model_validate(_loads_dict(self.who_i_am_json))

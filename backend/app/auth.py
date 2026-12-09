@@ -27,8 +27,8 @@ from app.schemas import MatchMode, ProfileWhatIWant, ProfileWhoIAm
 
 AUDIENCE = "authenticated"
 
-# the signed-in user's profile id for the current request (set by ``bind_user``)
-_current_profile: ContextVar[int | None] = ContextVar("current_profile", default=None)
+# the signed-in user for the current request (set by ``bind_user``): profile id, account finished, token claims
+_current: ContextVar[tuple[int, bool, dict[str, Any]] | None] = ContextVar("current_user", default=None)
 
 
 def supabase_url() -> str:
@@ -84,11 +84,12 @@ def profile_for_user(db: Any, claims: dict[str, Any]) -> Profile:
     return prof
 
 
-def _resolve(token: str) -> int:
+def _resolve(token: str) -> tuple[int, bool, dict[str, Any]]:
     claims = verify_token(token)
     db = database.SessionLocal()
     try:
-        return profile_for_user(db, claims).id
+        prof = profile_for_user(db, claims)
+        return prof.id, prof.account_completed_at is not None, claims
     finally:
         db.close()
 
@@ -104,9 +105,24 @@ async def bind_user(request: Request) -> None:
         return
     header = request.headers.get("authorization", "")
     if not header.lower().startswith("bearer "):
-        _current_profile.set(None)
+        _current.set(None)
         return
-    _current_profile.set(await run_in_threadpool(_resolve, header[7:].strip()))
+    _current.set(await run_in_threadpool(_resolve, header[7:].strip()))
+
+
+def current_claims() -> dict[str, Any] | None:
+    """The signed-in user's token claims (email, name from Google), when signed in."""
+    cur = _current.get()
+    return cur[2] if cur else None
+
+
+def require_account() -> int:
+    """The signed-in user's profile id, whether or not they have finished creating their account (401 if not
+    signed in). Only the account step itself uses this; everything else uses ``require_profile``."""
+    cur = _current.get()
+    if cur is None:
+        raise HTTPException(status_code=401, detail="Please sign in.")
+    return cur[0]
 
 
 def require_profile(requested: int | None = None) -> int | None:
@@ -116,9 +132,13 @@ def require_profile(requested: int | None = None) -> int | None:
     """
     if not auth_enabled():
         return None
-    own = _current_profile.get()
-    if own is None:
+    cur = _current.get()
+    if cur is None:
         raise HTTPException(status_code=401, detail="Please sign in.")
+    own, complete, _claims = cur
+    if not complete:
+        raise HTTPException(status_code=403, detail="Finish creating your account first.",
+                            headers={"X-Account": "incomplete"})
     if requested is not None and requested != own:
         raise HTTPException(status_code=404, detail=f"Profile {requested} not found")
     return own

@@ -1,4 +1,6 @@
 import type {
+  AccountDetails,
+  AccountStatus,
   AddCustomCompanyResponse,
   Company,
   FormOptions,
@@ -17,6 +19,9 @@ import { accessToken, authEnabled, supabase } from '../auth'
 import type { FullProfile, MatchMode, ProfileWhatIWant, ProfileWhoIAm } from '../types/manualProfile'
 
 const API_BASE = '/api'
+
+/** Fired when the server says the account details are still missing. */
+export const ACCOUNT_INCOMPLETE = 'account-incomplete'
 
 export class ApiError extends Error {
   status: number
@@ -43,6 +48,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (res.status === 401 && authEnabled) {
     await supabase?.auth.signOut() // the sign-in ended: show the sign-in page again
   }
+  if (res.status === 403 && res.headers.get('X-Account') === 'incomplete') {
+    window.dispatchEvent(new Event(ACCOUNT_INCOMPLETE)) // back to the account step
+  }
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`
     try {
@@ -59,6 +67,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   health: () => request<HealthStatus>('/health'),
+
+  getAccount: () => request<AccountStatus>('/account'),
+  saveAccount: (details: AccountDetails & { acceptedTerms: boolean }) =>
+    request<AccountStatus>('/account', { method: 'PUT', body: JSON.stringify(details) }),
 
   listProfiles: () => request<ProfileSummary[]>('/profiles'),
 

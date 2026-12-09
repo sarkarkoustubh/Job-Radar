@@ -184,7 +184,24 @@ export function ProfileFormPage() {
           return
         }
         const saved = id != null ? await api.getProfileForm(id) : null
-        setForm(saved ?? emptyForm())
+        if (saved) return setForm(saved)
+        // a new profile starts with what the user gave when creating their account
+        const acc = await api.getAccount().catch(() => null)
+        const base = emptyForm()
+        if (acc?.account) {
+          const a = acc.account
+          base.personalInfo = {
+            ...base.personalInfo,
+            fullName: a.fullName,
+            email: acc.email || null,
+            phoneNumber: a.phoneNumber,
+            dateOfBirth: a.dateOfBirth,
+            gender: a.gender || null,
+            state: a.state === 'Outside India' ? null : a.state,
+            currentCity: a.city,
+          }
+        }
+        setForm(base)
       })
       .catch((e) => setLoadError(e instanceof ApiError ? e.detail : 'Could not reach the server.'))
     // Only on first load: a new upload navigates here with new state.

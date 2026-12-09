@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
+from app.api.account import router as account_router
 from app.auth import bind_user
 from app.ai.provider import get_configured_api_key, get_provider
 from app.api import alerts_router, companies_router, jobs_router, profiles_router, resume_router
@@ -68,6 +69,7 @@ def health_check(db: Session = Depends(get_db)) -> dict[str, Any]:
 
 # with sign-in on (SUPABASE_URL set), each request's token decides whose profile is used (app/auth.py)
 _signed_in = [Depends(bind_user)]
+app.include_router(account_router, dependencies=_signed_in)
 app.include_router(resume_router, dependencies=_signed_in)
 app.include_router(profiles_router, dependencies=_signed_in)
 app.include_router(companies_router, dependencies=_signed_in)

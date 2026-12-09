@@ -389,3 +389,27 @@ export interface AddCustomCompanyResponse {
   company: Company
   status: SourceStatus | null
 }
+
+/** Details asked once after the first sign-in (GET/PUT /api/account). */
+export interface AccountDetails {
+  fullName: string
+  phoneNumber: string
+  /** YYYY-MM-DD */
+  dateOfBirth: string
+  gender: 'Male' | 'Female' | 'Other' | 'PreferNotToSay' | ''
+  state: string
+  city: string | null
+  highestQualification: string
+}
+
+export interface AccountStatus {
+  /** Whether sign-in is in use on this server. */
+  enabled: boolean
+  /** False until the user has given their account details; the rest of the app stays closed until then. */
+  complete: boolean
+  email: string
+  /** The name from Google or from the sign-up form, to fill in the name field. */
+  suggestedName: string
+  account: AccountDetails | null
+  options: { states: string[]; genders: string[]; qualifications: string[] }
+}
