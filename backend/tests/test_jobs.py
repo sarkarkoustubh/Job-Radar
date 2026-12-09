@@ -326,7 +326,7 @@ def test_directory_search_and_selection(api: TestClient) -> None:
     assert found[0]["name"] == "Groww" and found[0]["platform"] == "Greenhouse" and found[0]["selected"] is False
     # every directory entry, except USAJOBS while its developer key is not set
     readable = [d for d in service.load_directory() if d["platform"] != "usajobs"]
-    assert len(api.get("/api/companies", params={"limit": 200}).json()) == len(readable)
+    assert len(api.get("/api/companies", params={"limit": 5000}).json()) == len(readable)
 
     ids = [_company_id(api, "Groww"), _company_id(api, "CRED")]
     chosen = api.post("/api/companies/selected", json={"companyIds": ids}).json()
@@ -402,13 +402,13 @@ def test_add_custom_careers_page(api: TestClient, isolated_env: dict[str, Any], 
     from app.jobs.models import SourceSpec
 
     monkeypatch.setattr("app.api.jobs.discover_source", lambda client, url: (
-        SourceSpec(platform="greenhouse", params={"board": "razorpaysoftwareprivatelimited"}), "Jobs at Razorpay"))
+        SourceSpec(platform="greenhouse", params={"board": "zenithquartzlabs"}), "Jobs at Zenith Quartz"))
     monkeypatch.setattr(service, "_run_company_fetch", lambda p, params, q: FetchResult(
         items=[_item("greenhouse", "r:1", "SDE 2")], complete=True))
-    out = api.post("/api/companies/custom", json={"url": "https://razorpay.com/jobs/"}).json()
-    assert out["company"]["name"] == "Razorpay" and out["company"]["custom"] is True
+    out = api.post("/api/companies/custom", json={"url": "https://zenithquartz.com/jobs/"}).json()
+    assert out["company"]["name"] == "Zenithquartz" and out["company"]["custom"] is True
     assert out["company"]["selected"] is True and out["status"]["jobCount"] == 1
-    again = api.post("/api/companies/custom", json={"url": "https://razorpay.com/jobs/"}).json()
+    again = api.post("/api/companies/custom", json={"url": "https://zenithquartz.com/jobs/"}).json()
     assert again["company"]["id"] == out["company"]["id"]  # same board is not added twice
     with isolated_env["SessionLocal"]() as db:
         assert db.scalar(select(JobPosting.title)) == "SDE 2"
@@ -422,7 +422,7 @@ def test_add_custom_careers_page(api: TestClient, isolated_env: dict[str, Any], 
 
 
 def test_job_boards_hidden_without_keys(api: TestClient) -> None:
-    assert api.get("/api/jobs/meta").json() == {"jobBoards": False}
+    assert api.get("/api/jobs/meta").json() == {"jobBoards": False, "profileReady": False}
     res = api.post("/api/jobs/search", json={"keywords": "python"}).json()
     assert (res["jobs"], res["total"], res["sources"], res["jobBoards"]) == ([], 0, [], False)
     assert res["profileReady"] is False
@@ -518,3 +518,17 @@ def test_new_model_columns_are_added_to_old_tables(tmp_path: Any) -> None:
     with eng.connect() as conn:
         assert conn.execute(text("SELECT name FROM companies")).scalar() == "Old"  # data kept
     eng.dispose()
+
+
+def test_place_of_groups_locations_for_the_filter():
+    from app.db.models import JobPosting
+    from app.jobs.service import place_of
+
+    def job(loc: str, remote: bool = False) -> JobPosting:
+        return JobPosting(location=loc, is_remote=remote)
+
+    assert place_of(job("Bengaluru, Karnataka")) == "Bengaluru"
+    assert place_of(job("Remote - United States")) == "Remote"
+    assert place_of(job("", True)) == "Remote"
+    assert place_of(job("")) == "Not stated"
+    assert place_of(job("PATNA")) == "Patna"

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, CheckCircle2, ChevronDown, ExternalLink, Globe2, Loader2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ExternalLink, Globe2, Loader2, X } from 'lucide-react'
 import { api } from '../../api/client'
 import type { JobSite, JobSitesResponse } from '../../types/api'
 
@@ -69,12 +69,21 @@ function SiteRow({ site, keywords, location }: { site: JobSite; keywords: string
   )
 }
 
-/** Every job website from the sources list: the ones read automatically, and links for the others. */
-export function AllSitesPanel({ keywords, location, refreshKey }: { keywords: string; location: string; refreshKey: number }) {
-  const [open, setOpen] = useState(false)
+/** Every job website from the sources list, in a pop-up: the ones read automatically, and links for the others. */
+export function AllSitesDialog({
+  open,
+  onClose,
+  keywords,
+  location,
+}: {
+  open: boolean
+  onClose: () => void
+  keywords: string
+  location: string
+}) {
   const [data, setData] = useState<JobSitesResponse | null>(null)
   const [loading, setLoading] = useState(false)
-  const [tab, setTab] = useState<'auto' | 'link'>('auto')
+  const [tab, setTab] = useState<'auto' | 'link'>('link')
 
   useEffect(() => {
     if (!open) return
@@ -84,7 +93,14 @@ export function AllSitesPanel({ keywords, location, refreshKey }: { keywords: st
       .then(setData)
       .catch(() => setData(null))
       .finally(() => setLoading(false))
-  }, [open, refreshKey])
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
 
   const groups = useMemo(() => {
     const out = new Map<string, JobSite[]>()
@@ -96,34 +112,34 @@ export function AllSitesPanel({ keywords, location, refreshKey }: { keywords: st
     return [...out.entries()]
   }, [data, tab])
 
+  if (!open) return null
   return (
-    <div className="card">
-      <button
-        type="button"
-        className="flex w-full items-center gap-2 px-4 py-3 text-left"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="More job sites"
+        className="card flex max-h-[88vh] w-full max-w-2xl flex-col"
+        onClick={(e) => e.stopPropagation()}
       >
-        <Globe2 className="h-4 w-4 text-indigo-600" />
-        <span className="flex-1 text-sm font-semibold text-slate-900">
-          All job sites
-          {data && (
-            <span className="ml-2 font-normal text-slate-500">
-              {data.auto} searched automatically · {data.links} open on the site
-            </span>
-          )}
-        </span>
-        <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div className="border-t border-slate-100 px-4 pb-4 pt-3">
-          <p className="text-xs text-slate-600">
-            Jobs from the sites searched automatically are shown above, once each, after checking them on the hiring
-            organisation's own website. The other sites do not allow automated reading or have no public job feed; their
-            buttons open the same search on the site itself.
-          </p>
-          <div className="mt-3 inline-flex rounded-lg border border-slate-200 p-0.5 text-xs">
-            {(['auto', 'link'] as const).map((t) => (
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+              <Globe2 className="h-4 w-4 text-indigo-600" />
+              More job sites
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-600">
+              Sites that do not allow automated reading, or have no public job feed. “Search there” opens the same search on the site itself.
+              The sites searched automatically are already in your results.
+            </p>
+          </div>
+          <button type="button" className="btn-ghost px-2" onClick={onClose} aria-label="Close">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="overflow-y-auto px-5 pb-4 pt-3">
+          <div className="inline-flex rounded-lg border border-slate-200 p-0.5 text-xs">
+            {(['link', 'auto'] as const).map((t) => (
               <button
                 key={t}
                 type="button"
@@ -139,7 +155,7 @@ export function AllSitesPanel({ keywords, location, refreshKey }: { keywords: st
               <Loader2 className="h-4 w-4 animate-spin" /> Loading…
             </div>
           ) : (
-            <div className="mt-2 max-h-[28rem] space-y-3 overflow-y-auto pr-1">
+            <div className="mt-2 space-y-3">
               {groups.map(([category, sites]) => (
                 <div key={category}>
                   <h4 className="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{category}</h4>
@@ -153,7 +169,7 @@ export function AllSitesPanel({ keywords, location, refreshKey }: { keywords: st
             </div>
           )}
         </div>
-      )}
+      </div>
     </div>
   )
 }

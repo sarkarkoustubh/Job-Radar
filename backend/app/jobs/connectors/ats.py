@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 import httpx
 
-from app.jobs.http import FetchError, get_json, post_json
+from app.jobs.http import FetchError, get_json, post_json, request, robots_allowed
 from app.jobs.models import FetchResult, JobItem, Query
 from app.jobs.text import clean_text, html_to_text, looks_remote, relative_date, to_date
 
@@ -290,3 +290,49 @@ def fetch_amazon(client: httpx.Client, params: dict[str, str], query: Query) -> 
             break
     return FetchResult(items=items, complete=False, meta={"total": len(items)})
 
+
+
+GOOGLE_FEED = "https://www.google.com/about/careers/applications/jobs/feed.xml"
+
+
+def fetch_google_careers(client: httpx.Client, params: dict[str, str], query: Query) -> FetchResult:
+    """Google's own public jobs feed (the whole list in one XML file, about 3,000 jobs, 17 MB)."""
+    import xml.etree.ElementTree as ET
+
+    if not robots_allowed(client, GOOGLE_FEED):
+        raise FetchError("This site asks automated tools not to read its job feed.")
+    resp = request(client, "GET", GOOGLE_FEED, retries=1, timeout=120.0)
+    try:
+        root = ET.fromstring(resp.content)
+    except ET.ParseError as exc:
+        raise FetchError("Google's job feed could not be read.") from exc
+    items: list[JobItem] = []
+    for j in root.iter("job"):
+        title, url = (j.findtext("title") or "").strip(), (j.findtext("url") or "").strip()
+        if not title or not url:
+            continue
+        places: list[str] = []
+        for loc in j.iter("location"):
+            place = ", ".join(x for x in ((loc.findtext("city") or "").strip(), (loc.findtext("state") or "").strip(),
+                                           (loc.findtext("country") or "").strip()) if x)
+            if place and place not in places:
+                places.append(place)
+        remote = (j.findtext("isRemote") or "").strip().lower() == "yes"
+        kind = (j.findtext("jobtype") or "").replace("_", " ").title() or None
+        cats = [(c.text or "").replace("_", " ").title() for c in j.iter("category") if c.text]
+        items.append(JobItem(
+            source="googlecareers",
+            external_id=f"google:{j.findtext('jobid') or url}",
+            title=title,
+            company="Google" + (f" ({j.findtext('employer')})" if (j.findtext("employer") or "Google") != "Google" else ""),
+            location="; ".join(places[:6]),
+            is_remote=True if remote else looks_remote("; ".join(places)),
+            employment_type=kind,
+            department=cats[0] if cats else None,
+            url=url,
+            description=html_to_text(j.findtext("description") or "") or None,
+            posted_at=to_date((j.findtext("published") or "")[:10]),
+        ))
+    if not items:
+        raise FetchError("Google's job feed had no jobs.")
+    return FetchResult(items=items, complete=True, meta={"method": "feed"})

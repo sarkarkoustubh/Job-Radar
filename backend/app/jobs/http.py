@@ -158,5 +158,8 @@ def robots_allowed(client: httpx.Client, url: str) -> bool:
     if resp.status_code >= 400:
         return True
     parser = RobotFileParser()
-    parser.parse(resp.text.splitlines())
+    # Python's parser drops the "?" of "Disallow: /?" (a rule for URLs that start with /?) and reads it as
+    # "Disallow: /", which would block a whole site such as google.com. Leave those rules out.
+    lines = [ln for ln in resp.text.splitlines() if ln.strip().lower().replace(" ", "") not in ("disallow:/?", "allow:/?")]
+    parser.parse(lines)
     return parser.can_fetch(USER_AGENT, url)

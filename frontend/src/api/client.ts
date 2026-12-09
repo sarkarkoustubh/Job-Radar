@@ -94,7 +94,7 @@ export const api = {
       body: JSON.stringify({ url, name: name || null }),
     }),
 
-  jobsMeta: () => request<{ jobBoards: boolean }>('/jobs/meta'),
+  jobsMeta: () => request<{ jobBoards: boolean; profileReady: boolean }>('/jobs/meta'),
 
   jobSites: () => request<JobSitesResponse>('/jobs/sites'),
 

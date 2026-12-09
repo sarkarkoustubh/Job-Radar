@@ -10,7 +10,7 @@ node_modules/
 frontend/dist/
 
 # Runtime data (database, downloaded artifacts, uploads)
-data/
+/data/
 
 # Env / secrets
 .env

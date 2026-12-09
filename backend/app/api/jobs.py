@@ -27,6 +27,7 @@ from app.jobs.logos import clean_domain, get_logo
 from app.jobs.http import FetchError, make_client
 from app.jobs.models import Query as JobQuery
 from app.jobs.service import (
+    candidate_for,
     job_insights,
     refresh_sources,
     search_directory,
@@ -57,7 +58,7 @@ def _profile_id(db: Session, profile_id: int | None) -> int:
 
 @companies_router.get("")
 def list_companies(
-    q: str = "", limit: int = Query(40, ge=1, le=200), profile_id: int | None = None, db: Session = Depends(get_db)
+    q: str = "", limit: int = Query(40, ge=1, le=5000), profile_id: int | None = None, db: Session = Depends(get_db)
 ) -> list[dict[str, Any]]:
     """Search the company directory by name (built-in companies plus ones users added)."""
     chosen = set(selected_company_ids(db, _profile_id(db, profile_id)))
@@ -173,6 +174,9 @@ class SearchPayload(BaseModel):
     posted_to: str | None = Field(default=None, alias="postedTo", pattern=r"^\d{4}-\d{2}-\d{2}$")
     verification: Literal["all", "verified"] = "all"
     eligibility: Literal["eligible", "possible"] | None = None
+    locations: list[str] | None = None
+    closing_within_days: int | None = Field(default=None, alias="closingWithinDays", ge=1, le=365)
+    hide_not_eligible: bool = Field(default=False, alias="hideNotEligible")
 
     model_config = {"populate_by_name": True}
 
@@ -186,14 +190,16 @@ def search_kwargs(payload: SearchPayload) -> dict[str, Any]:
         posted_within_days=payload.posted_within_days, salary_only=payload.salary_only,
         industries=payload.industries, only_company_ids=payload.only_company_ids, min_match=payload.min_match,
         sort=payload.sort, all_sites=payload.all_sites, posted_from=payload.posted_from, posted_to=payload.posted_to,
-        verification=payload.verification, eligibility=payload.eligibility,
+        verification=payload.verification, eligibility=payload.eligibility, locations=payload.locations,
+        closing_within_days=payload.closing_within_days, hide_not_eligible=payload.hide_not_eligible,
     )
 
 
 @jobs_router.get("/meta")
-def jobs_meta() -> dict[str, Any]:
-    """Whether keyword search across job boards is available on this server."""
-    return {"jobBoards": bool(configured_boards())}
+def jobs_meta(db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Whether keyword search across job boards is available, and whether the profile is filled in enough to
+    check eligibility and match."""
+    return {"jobBoards": bool(configured_boards()), "profileReady": not candidate_for(db, _profile_id(db, None)).is_empty}
 
 
 @jobs_router.get("/sites")

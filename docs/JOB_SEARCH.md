@@ -14,8 +14,8 @@ UI: `frontend/src/pages/JobsPage.tsx`.
 
 ## How it works
 
-1. The user picks companies: from the built-in directory (`companies.json`, 67 companies, each checked
-   against its live feed) or by pasting any careers page link.
+1. The user picks companies: from the built-in directory (`companies.json`, about 1,850 entries: 120 checked
+   against their live feed, the rest imported from `Company Career Pages.xlsx` as careers pages) or by pasting any careers page link.
 2. A search refreshes the chosen companies whose cached jobs are out of date, in parallel, then searches
    the stored jobs (keywords in title/department/description, location with city aliases, remote).
 3. Opening a job loads its full description; for platforms whose list has no description
@@ -186,10 +186,16 @@ PDF or document), or that share the organisation and title core. It keeps the mo
 - Eligibility is read from free text by rules (and optionally AI); an unusual advertisement can be misread.
   Every check shows the advertisement's words, and the UI asks the user to read the advertisement before
   applying.
-- **robots.txt is respected** for pages read directly. Some sites (Google careers, Zomato) disallow
+- **Google Careers** is read from its public jobs feed (`connectors/ats.py`, platform `googlecareers`: about 3,000 jobs in one file, 3 s). Its pages cannot be scraped, but the feed is allowed. Python's robots parser misreads Google's `Disallow: /?` rule as blocking everything, so `robots_allowed` drops such rules.
+- **robots.txt is respected** for pages read directly. Some sites (Zomato) disallow
   automated reading, so they cannot be added as careers pages.
 - **JavaScript-only careers sites** (Microsoft, Deloitte, Flipkart, Swiggy at the time of writing) have no
-  jobs in their HTML. Reading them would need a headless browser (e.g. Playwright); not added yet.
+  jobs in their HTML. `connectors/browser.py` can render them with headless Chromium (Playwright; optional: set
+  `PLAYWRIGHT_BROWSERS_PATH` in `.env`, install with `playwright install --only-shell chromium`). It runs only when
+  the plain reader finds nothing. In a test of 60 such pages it helped on 2: most need clicks or a search first.
+- Of the ~1,730 careers pages imported from `Company Career Pages.xlsx`, a plain read found jobs on about 60
+  (those on a hiring platform). Many others are dead links, refuse automated access or need a browser session.
+  They are listed anyway; their logos come from their own websites (about 88% found, the rest show initials).
 - Without a Gemini key, plain careers pages are read only through their structured job data.
 - Adzuna/Jooble descriptions are short snippets; the full text is on the job's own page.
 - Government feeds hold only the latest posts (SarkariResult's has 10, mostly results), and their text is a

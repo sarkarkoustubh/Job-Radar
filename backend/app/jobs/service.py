@@ -37,6 +37,7 @@ TTL_QUERY = timedelta(hours=2)  # keyword searches on large boards
 STALE_AFTER = timedelta(days=21)  # searched-board jobs not seen again for this long are dropped
 RETRY_AFTER_ERROR = timedelta(minutes=15)  # a site that failed (often rate limits) is left alone this long
 MAX_WORKERS = 12
+MAX_REFRESH_PER_SEARCH = 60  # careers pages read in one search; the rest wait for the next one (oldest first)
 
 _board_cache: dict[str, datetime] = {}
 
@@ -66,7 +67,29 @@ def seed_directory(db: Session) -> int:
         comp.hq = row.get("hq")
         comp.is_builtin = True
     db.commit()
+    _replace_outdated_entries(db)
     return added
+
+
+def _replace_outdated_entries(db: Session) -> None:
+    """A built-in company whose source changed (e.g. Google: careers page -> its jobs feed) gets a new row.
+    Move the users' selections to the new row and remove the old one, so it is not listed twice."""
+    keys = {SourceSpec(platform=r["platform"], params=r.get("params") or {}).key for r in load_directory()}
+    rows = db.scalars(select(Company).where(Company.is_builtin.is_(True))).all()
+    current = {c.name: c for c in rows if c.source_key in keys}
+    for old in [c for c in rows if c.source_key not in keys]:
+        new = current.get(old.name)
+        if new is None:
+            continue  # no replacement: leave it alone
+        chosen = set(db.scalars(select(ProfileCompany.profile_id).where(ProfileCompany.company_id == new.id)).all())
+        for pc in db.scalars(select(ProfileCompany).where(ProfileCompany.company_id == old.id)).all():
+            if pc.profile_id in chosen:
+                db.delete(pc)
+            else:
+                pc.company_id = new.id
+        db.execute(delete(JobPosting).where(JobPosting.company_id == old.id))
+        db.delete(old)
+    db.commit()
 
 
 GOV_INDUSTRIES = {"Government jobs", "Academic & research", "International organisations"}
@@ -273,10 +296,16 @@ def refresh_sources(
     """Fetch every company (and job board) whose cached jobs are out of date, in parallel."""
     now = utcnow()
     statuses: list[dict[str, Any]] = []
-    todo = [c for c in companies if needs_refresh(c, query, now, force)]
+    due = [c for c in companies if needs_refresh(c, query, now, force)]
+    # never-read companies first, then the longest-unread; the rest wait for the next search
+    due.sort(key=lambda c: (c.last_fetched_at is not None, c.last_fetched_at or now))
+    todo, deferred = due[:MAX_REFRESH_PER_SEARCH], due[MAX_REFRESH_PER_SEARCH:]
+    skip = {c.id for c in todo}
     for c in companies:
-        if c not in todo:
-            statuses.append({"name": c.name, "companyId": c.id, "ok": c.status != "error", "message": c.status_message,
+        if c.id not in skip:
+            statuses.append({"name": c.name, "companyId": c.id, "ok": c.status != "error",
+                             "message": ("Not read yet: too many companies in one search. Search again to read it."
+                                         if c in deferred else c.status_message),
                              "jobCount": c.job_count, "newJobs": 0, "refreshed": False})
     board_todo = []
     for b in boards:
@@ -591,6 +620,22 @@ def group_duplicates(rows: list[JobPosting]) -> list[tuple[JobPosting, list[JobP
     return out
 
 
+_PLACE_SPLIT = re.compile(r"\s*(?:,|;|/|\||\s[-–]\s)\s*")
+
+
+def place_of(j: JobPosting) -> str:
+    """The main place of a job for the Location filter: the first part of its location ("Remote" for remote jobs)."""
+    loc = (j.location or "").strip()
+    if not loc:
+        return "Remote" if j.is_remote else "Not stated"
+    first = _PLACE_SPLIT.split(loc)[0].strip()[:40]
+    if not first:
+        return "Not stated"
+    if first.lower() == "remote":
+        return "Remote"
+    return first.title() if first.isupper() and len(first) > 3 else first
+
+
 def _job_day(j: JobPosting) -> str:
     if j.posted_at:
         return j.posted_at[:10]
@@ -623,6 +668,9 @@ def search_jobs(
     posted_to: str | None = None,
     verification: str = "all",
     eligibility: str | None = None,
+    locations: list[str] | None = None,
+    closing_within_days: int | None = None,
+    hide_not_eligible: bool = False,
 ) -> dict[str, Any]:
     """Refresh the chosen sources, then filter, score and sort their jobs.
 
@@ -632,6 +680,8 @@ def search_jobs(
     ``posted_from``/``posted_to`` (YYYY-MM-DD) keep jobs posted in that range (or first seen, when the site
     gives no date). ``verification``: "verified" keeps jobs confirmed on the organisation's own website,
     "all" keeps every job. ``eligibility``: "eligible" or "possible" (eligible, or to be checked).
+    ``hide_not_eligible`` drops the jobs whose rules the profile does not meet. ``locations`` keeps jobs in those
+    places (see ``place_of``). ``closing_within_days`` keeps jobs whose last date to apply is that soon.
     The same job on several sites is shown once (``alsoOn`` lists the other sites).
     """
     query = Query(keywords=keywords, location=location)
@@ -646,7 +696,7 @@ def search_jobs(
     boards = configured_boards() if include_job_boards and (keywords.strip() or location.strip()) else []
     statuses = refresh_sources(db, companies, boards, query, force=refresh) if fetch else []
     empty_facets: dict[str, Any] = {"jobTypes": {}, "experience": {}, "companies": [], "industries": {}, "posted": {},
-                                    "verification": {}, "eligibility": {}}
+                                    "verification": {}, "eligibility": {}, "locations": {}, "closing": {}}
 
     scope = []
     if ids:
@@ -722,9 +772,15 @@ def search_jobs(
         except ValueError:
             return None
 
+    def days_left(j: JobPosting) -> int | None:
+        try:
+            return (date.fromisoformat(j.apply_by) - today).days if j.apply_by else None
+        except ValueError:
+            return None
+
     # 2. facet counts over the base result, so the user sees how many jobs each filter keeps
     facets: dict[str, Any] = {"jobTypes": {}, "experience": {}, "companies": {}, "industries": {}, "posted": {},
-                              "verification": {}, "eligibility": {}}
+                              "verification": {}, "eligibility": {}, "locations": {}, "closing": {}}
     for j, feat, _others, elig in base:
         jt = feat.get("jobType") or "unspecified"
         facets["jobTypes"][jt] = facets["jobTypes"].get(jt, 0) + 1
@@ -742,6 +798,13 @@ def search_jobs(
         facets["verification"][vs] = facets["verification"].get(vs, 0) + 1
         es = (elig or {}).get("status") or "unknown"
         facets["eligibility"][es] = facets["eligibility"].get(es, 0) + 1
+        place = place_of(j)
+        facets["locations"][place] = facets["locations"].get(place, 0) + 1
+        left = days_left(j)
+        if left is not None:
+            for days in (3, 7, 14):
+                if left <= days:
+                    facets["closing"][str(days)] = facets["closing"].get(str(days), 0) + 1
     facets["companies"] = sorted(
         ({"id": cid or None, "name": name_of.get(cid, "Job boards"), "count": n} for cid, n in facets["companies"].items()),
         key=lambda x: (-x["count"], x["name"]),
@@ -752,6 +815,7 @@ def search_jobs(
     wanted_exp = {e for e in (experience or []) if e}
     wanted_ind = {i for i in (industries or []) if i}
     only = set(only_company_ids or [])
+    wanted_places = {p for p in (locations or []) if p}
     scored: list[tuple[JobPosting, dict[str, Any], dict[str, Any] | None, int, list[JobPosting], dict[str, Any] | None]] = []
     for j, feat, others, elig in base:
         if verification == "verified" and verify_state(j) not in SHOWN_AS_VERIFIED:
@@ -761,6 +825,14 @@ def search_jobs(
             continue
         if eligibility == "possible" and estatus not in ("eligible", "check"):
             continue
+        if hide_not_eligible and estatus in ("not_eligible", "closed"):
+            continue
+        if wanted_places and place_of(j) not in wanted_places:
+            continue
+        if closing_within_days:
+            left = days_left(j)
+            if left is None or left > closing_within_days:
+                continue
         if wanted_types and (feat.get("jobType") or "unspecified") not in wanted_types:
             continue
         if wanted_exp and (experience_bucket(feat) or "unspecified") not in wanted_exp:

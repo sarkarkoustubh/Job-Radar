@@ -165,3 +165,77 @@ def test_sources_list_matches_sites_on_their_other_addresses(api: TestClient) ->
     assert "robots.txt" in sites["Workforce Australia (all employers) (Australia)"]["reason"]
     assert "developer key" in sites["Jooble"]["reason"]
     assert "terms" in sites["Naukri"]["reason"]
+
+
+# --------------------------------------------------------------------------- Google Careers feed, robots.txt
+
+
+def test_robots_query_only_rule_does_not_block_whole_site() -> None:
+    """google.com's robots.txt has "Disallow: /?"; Python's parser reads that as "Disallow: /"."""
+    import httpx
+
+    from app.jobs.http import make_client, robots_allowed
+
+    robots = "User-agent: *\nDisallow: /?\nDisallow: /search\n"
+    transport = httpx.MockTransport(lambda req: httpx.Response(200, text=robots))
+    with make_client(transport) as client:
+        assert robots_allowed(client, "https://www.example.com/about/careers/jobs/feed.xml")
+        assert not robots_allowed(client, "https://www.example.com/search?q=x")
+
+
+def test_google_careers_feed() -> None:
+    import httpx
+
+    from app.jobs.connectors import COMPANY_FETCHERS
+    from app.jobs.http import make_client
+    from app.jobs.models import Query
+
+    feed = (
+        "<?xml version='1.0'?><jobs><updated>2026-12-09</updated>"
+        "<job><published>2026-12-04T16:37:55.733Z</published><jobid>111</jobid><title>Software Engineer, DeepMind</title>"
+        "<description>&lt;p&gt;Build things.&lt;/p&gt;&lt;li&gt;Python&lt;/li&gt;</description>"
+        "<url>https://careers.google.com/jobs/results/111-software-engineer/</url><jobtype>FULL_TIME</jobtype>"
+        "<employer>DeepMind</employer><categories><category>SOFTWARE_ENGINEERING</category></categories>"
+        "<isRemote>No</isRemote><locations><location><city>Bengaluru</city><state>KA</state><country>India</country>"
+        "</location></locations></job></jobs>"
+    )
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="User-agent: *\nDisallow: /?\n" if req.url.path == "/robots.txt" else feed)
+
+    with make_client(httpx.MockTransport(handler)) as client:
+        result = COMPANY_FETCHERS["googlecareers"](client, {}, Query())
+    job = result.items[0]
+    assert len(result.items) == 1 and result.complete
+    assert job.title == "Software Engineer, DeepMind" and job.company == "Google (DeepMind)"
+    assert job.location == "Bengaluru, KA, India" and job.employment_type == "Full Time"
+    assert job.department == "Software Engineering" and job.posted_at == "2026-12-04"
+    assert "Build things." in (job.description or "")
+
+
+def test_changed_builtin_source_replaces_old_row(isolated_env) -> None:  # type: ignore[no-untyped-def]
+    """Google was a careers-page entry and became a feed entry: one row, selections moved."""
+    import json
+
+    from sqlalchemy import select
+
+    from app.db.models import Company, Profile, ProfileCompany
+    from app.jobs.service import seed_directory
+
+    with isolated_env["SessionLocal"]() as db:
+        seed_directory(db)
+        new = db.scalars(select(Company).where(Company.name == "Google")).one()
+        prof = Profile(name="t")
+        db.add(prof)
+        db.flush()
+        old = Company(name="Google", source_key="page:url=https://www.google.com/about/careers/applications/",
+                      platform="page", params_json=json.dumps({"url": "https://www.google.com/about/careers/applications/"}),
+                      is_builtin=True)
+        db.add(old)
+        db.flush()
+        db.add(ProfileCompany(profile_id=prof.id, company_id=old.id))
+        db.commit()
+        seed_directory(db)
+        rows = db.scalars(select(Company).where(Company.name == "Google")).all()
+        assert [c.id for c in rows] == [new.id]
+        assert db.scalars(select(ProfileCompany.company_id).where(ProfileCompany.profile_id == prof.id)).all() == [new.id]

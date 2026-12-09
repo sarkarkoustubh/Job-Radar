@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { applyByLabel, JobRow, JobTile, loadView, ViewSwitcher, viewListClass, type ViewMode } from '../components/jobs/JobViews'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Bell, BellRing, CalendarClock, Globe2, Loader2, MapPin, RefreshCw, Search, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, Bell, BellRing, Briefcase, CalendarClock, Clock, GraduationCap, Globe2, Loader2, MapPin, RefreshCw, Search, Sparkles, X } from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import type { Company, EligibilityStatus, JobAlert, JobSearchRequest, JobSearchResponse, JobSummary, SortOrder } from '../types/api'
 import { ALERTS_CHANGED } from '../components/Layout'
@@ -8,9 +9,9 @@ import { JobDetailPanel } from '../components/jobs/JobDetailPanel'
 import { postedLabel } from '../components/jobs/format'
 import { CompanyLogo } from '../components/jobs/CompanyLogo'
 import { MatchRing } from '../components/jobs/Match'
-import { activeFilterCount, AppliedFilters, DEFAULT_FILTERS, FilterButton, FilterDialog, type JobFilters } from '../components/jobs/Filters'
+import { activeFilterCount, AppliedFilters, DEFAULT_FILTERS, FilterButton, FilterDialog, QuickFilters, type JobFilters } from '../components/jobs/Filters'
 import { EligibilityPill, VerifyBadge } from '../components/jobs/Official'
-import { AllSitesPanel } from '../components/jobs/AllSites'
+import { AllSitesDialog } from '../components/jobs/AllSites'
 import { SourceChooser, SourceSummary, TimeRangeDialog } from '../components/jobs/SourceChooser'
 
 const POLL_MS = 8000
@@ -27,14 +28,6 @@ function filtersFrom(search: JobSearchRequest): JobFilters {
   }
   if (f.sort === 'relevance') f.sort = 'match'
   return f
-}
-
-function applyByLabel(applyBy: string): { text: string; urgent: boolean } {
-  const days = Math.round((new Date(applyBy + 'T23:59:59').getTime() - Date.now()) / 86400000)
-  const date = new Date(applyBy + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-  if (days <= 0) return { text: 'Last day to apply', urgent: true }
-  if (days <= 3) return { text: `Apply by ${date} (${days} ${days === 1 ? 'day' : 'days'} left)`, urgent: true }
-  return { text: `Apply by ${date}`, urgent: false }
 }
 
 const JOB_TYPE_LABELS: Record<string, string> = {
@@ -65,6 +58,9 @@ export function JobsPage() {
   const [timeOpen, setTimeOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [jobBoards, setJobBoards] = useState(false)
+  const [profileReady, setProfileReady] = useState(false)
+  const [eligibleOnly, setEligibleOnly] = useState(false)
+  const [view, setView] = useState<ViewMode>(loadView)
 
   const [keywords, setKeywords] = useState('')
   const [location, setLocation] = useState('')
@@ -79,7 +75,7 @@ export function JobsPage() {
   const [alertNote, setAlertNote] = useState<string | null>(null)
   const searchId = useRef(0)
   const polls = useRef(0)
-  const [sitesKey, setSitesKey] = useState(0)
+  const [sitesOpen, setSitesOpen] = useState(false)
 
   const request = useCallback(
     (f: JobFilters, extra: SearchOpts = {}): JobSearchRequest => ({
@@ -99,6 +95,9 @@ export function JobsPage() {
       allSites: false, // the sources are the ones ticked in the chooser
       verification: f.verification,
       eligibility: f.eligibility,
+      hideNotEligible: f.hideNotEligible,
+      locations: f.locations,
+      closingWithinDays: f.closingWithinDays,
       postedFrom: f.postedFrom,
       postedTo: f.postedTo,
       limit: PAGE_SIZE,
@@ -118,7 +117,6 @@ export function JobsPage() {
         const res = await api.searchJobs(request(f, opts))
         if (id !== searchId.current) return // a newer search has started
         setResult(res)
-        setSitesKey((k) => k + 1)
       } catch (e) {
         if (id === searchId.current) setError(e instanceof ApiError ? e.detail : 'The search failed. Please try again.')
       } finally {
@@ -128,14 +126,20 @@ export function JobsPage() {
     [filters, request],
   )
 
-  // nothing is searched on arrival: the user first ticks where to look (their last choice is ticked already)
+  // nothing is searched on arrival: the user first ticks where to look (nothing is ticked at first)
   useEffect(() => {
-    api.jobsMeta().then((m) => setJobBoards(m.jobBoards)).catch(() => setJobBoards(false))
     api
-      .listCompanies('', 200)
+      .jobsMeta()
+      .then((m) => {
+        setJobBoards(m.jobBoards)
+        setProfileReady(m.profileReady)
+      })
+      .catch(() => setJobBoards(false))
+    api
+      .listCompanies('', 5000)
       .then((all) => {
         setDirectory(all)
-        setPicked(new Set(all.filter((c) => c.selected).map((c) => c.id)))
+        setPicked(new Set()) // nothing is ticked on arrival
       })
       .catch(() => setDirectory([]))
     api.listAlerts().then(setAlerts).catch(() => setAlerts([]))
@@ -167,10 +171,22 @@ export function JobsPage() {
     setTimeOpen(false)
     setChooserOpen(false)
     setActiveAlert(null)
-    const next = { ...filters, postedWithinDays: days, postedFrom: null, postedTo: null }
+    // "only jobs I can apply for": checked against the profile, the ones that do not fit are left out
+    const next: JobFilters = {
+      ...filters,
+      postedWithinDays: days,
+      postedFrom: null,
+      postedTo: null,
+      eligibility: eligibleOnly ? 'possible' : null,
+      hideNotEligible: eligibleOnly,
+      sort: eligibleOnly ? 'match' : filters.sort,
+    }
     setFilters(next)
+    // with nothing ticked, "only jobs I can apply for" looks through every source
+    const ids = picked.size === 0 && eligibleOnly ? (directory ?? []).map((c) => c.id) : [...picked]
+    if (picked.size === 0 && eligibleOnly) setPicked(new Set(ids))
     try {
-      await api.setCompanies([...picked])
+      await api.setCompanies(ids)
     } catch {
       setError('Could not save your choice of sources.')
       return
@@ -182,6 +198,12 @@ export function JobsPage() {
     setFilters(f)
     runSearch(f)
   }
+
+  /** How many jobs a set of filters would show; the Filters window shows it on its button. */
+  const countFor = useCallback(
+    async (f: JobFilters) => (await api.searchJobs({ ...request(f, { offset: 0 }), limit: 1, refresh: false })).total,
+    [request],
+  )
 
   async function loadMore() {
     if (!result) return
@@ -250,10 +272,9 @@ export function JobsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Find jobs</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900">Find jobs</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Choose where to look and how far back. Each job is checked against its official advertisement on the hiring
-          organisation's own website, shown once, and checked against your profile.
+          Pick where to look and how far back. Every job is checked against its official advertisement and your profile.
         </p>
       </div>
 
@@ -262,20 +283,48 @@ export function JobsPage() {
           directory={directory}
           picked={picked}
           onChange={setPicked}
-          onFind={() => setTimeOpen(true)}
+          initialDays={filters.postedWithinDays ?? DEFAULT_DAYS}
+          profileReady={profileReady}
+          eligibleOnly={eligibleOnly}
+          onEligibleOnly={setEligibleOnly}
+          onFind={startSearch}
           onCustomAdded={(c) => {
             setDirectory((prev) => [...(prev ?? []).filter((x) => x.id !== c.id), c])
             setPicked((prev) => new Set(prev).add(c.id))
           }}
         />
       ) : (
-        <SourceSummary
-          directory={directory}
-          picked={picked}
-          days={filters.postedWithinDays}
-          onChangeSources={() => setChooserOpen(true)}
-          onChangeDays={() => setTimeOpen(true)}
-        />
+        <div className="card space-y-3 p-4">
+          <SourceSummary
+            directory={directory}
+            picked={picked}
+            days={filters.postedWithinDays}
+            onChangeSources={() => setChooserOpen(true)}
+            onChangeDays={() => setTimeOpen(true)}
+          />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              setActiveAlert(null) // a new search shows all jobs, not just an alert's new ones
+              runSearch(filters, { alertId: null })
+            }}
+          >
+            <div className="grid gap-2 sm:grid-cols-[1.3fr_1fr_auto]">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input className="input-field pl-9" placeholder="Job title, skill or keyword" value={keywords} onChange={(e) => setKeywords(e.target.value)} />
+              </div>
+              <div className="relative">
+                <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input className="input-field pl-9" placeholder="City, state or country" value={location} onChange={(e) => setLocation(e.target.value)} />
+              </div>
+              <button type="submit" className="btn-accent" disabled={searching}>
+                {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                Search
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {alerts.length > 0 && (
@@ -318,32 +367,6 @@ export function JobsPage() {
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
           {error}
         </div>
-      )}
-
-      {started && (
-        <form
-          className="card p-3"
-          onSubmit={(e) => {
-            e.preventDefault()
-            setActiveAlert(null) // a new search shows all jobs, not just an alert's new ones
-            runSearch(filters, { alertId: null })
-          }}
-        >
-          <div className="grid gap-2 sm:grid-cols-[1.3fr_1fr_auto]">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input className="input-field pl-9" placeholder="Job title, skill or keyword" value={keywords} onChange={(e) => setKeywords(e.target.value)} />
-            </div>
-            <div className="relative">
-              <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input className="input-field pl-9" placeholder="City, state or country" value={location} onChange={(e) => setLocation(e.target.value)} />
-            </div>
-            <button type="submit" className="btn-accent" disabled={searching}>
-              {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-              Search
-            </button>
-          </div>
-        </form>
       )}
 
       {result && !result.profileReady && (
@@ -392,14 +415,14 @@ export function JobsPage() {
         <section className={`space-y-3 ${searching ? 'opacity-60 transition-opacity' : ''}`}>
           <div className="flex flex-wrap items-center gap-3">
             <FilterButton count={activeFilterCount(filters)} onClick={() => setFiltersOpen(true)} />
-            <h2 className="text-sm font-medium text-slate-700">
-              {result.total} {result.total === 1 ? 'job' : 'jobs'}
+            <h2 className="text-base font-semibold text-slate-900">
+              {result.total} {result.total === 1 ? 'job' : 'jobs'} found
             </h2>
             <div className="ml-auto flex flex-wrap items-center gap-3">
               {!activeAlert && (
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 hover:text-indigo-900"
+                  className="btn-secondary py-1.5 text-xs"
                   onClick={saveAlert}
                   title="Save this search and get told about new jobs that match it"
                 >
@@ -409,7 +432,7 @@ export function JobsPage() {
               )}
               <button
                 type="button"
-                className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 disabled:opacity-50"
+                className="btn-secondary py-1.5 text-xs"
                 onClick={() => runSearch(filters, { refresh: true })}
                 disabled={searching}
                 title="Fetch the latest jobs from the chosen sources now"
@@ -417,10 +440,15 @@ export function JobsPage() {
                 <RefreshCw className={`h-3.5 w-3.5 ${searching ? 'animate-spin' : ''}`} />
                 Check for new jobs
               </button>
+              <button type="button" className="btn-secondary py-1.5 text-xs" onClick={() => setSitesOpen(true)} title="Other job websites you can search yourself">
+                <Globe2 className="h-3.5 w-3.5" />
+                More job sites
+              </button>
+              <ViewSwitcher value={view} onChange={setView} />
               <label className="flex items-center gap-1.5 text-xs text-slate-500">
                 Order
                 <select
-                  className="rounded-lg border border-slate-200 bg-white py-1 pl-2 pr-7 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none"
+                  className="rounded-lg border border-slate-200 bg-white py-1.5 pl-2.5 pr-7 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
                   value={filters.sort === 'relevance' ? 'match' : filters.sort}
                   onChange={(e) => changeFilters({ ...filters, sort: e.target.value as SortOrder })}
                 >
@@ -431,10 +459,11 @@ export function JobsPage() {
             </div>
           </div>
 
+          <QuickFilters filters={filters} profileReady={result.profileReady} onChange={changeFilters} />
           <AppliedFilters filters={filters} facets={result.facets} onChange={changeFilters} />
 
           {pending > 0 && (
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
+            <div className="flex items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm text-slate-700">
               <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600" />
               <span className="flex-1">
                 Checking {pending} more {pending === 1 ? 'job' : 'jobs'} on the hiring organisations' own websites. Confirmed jobs appear here
@@ -468,21 +497,32 @@ export function JobsPage() {
                   : 'No jobs match this search. Try a longer time range, fewer filters, or more sources.'}
             </div>
           ) : (
-            <ul className="space-y-2.5">
+            <ul className={viewListClass(view)}>
               {result.jobs.map((job, i) => {
                 const tier = tierOf(job.eligibility?.status)
                 const prev = i > 0 ? tierOf(result.jobs[i - 1].eligibility?.status) : null
+                const open = () => setOpenJob(job)
                 return (
-                  <li key={job.id}>
+                  <Fragment key={job.id}>
                     {grouped && result.profileReady && tier !== prev && (
-                      <div className={`flex items-baseline gap-2 px-1 pb-1.5 ${i > 0 ? 'pt-4' : ''}`}>
-                        <span className={`h-2 w-2 shrink-0 translate-y-[-1px] rounded-full ${TIERS[tier].dot}`} />
-                        <h3 className="text-sm font-semibold text-slate-900">{TIERS[tier].title}</h3>
-                        <span className="text-xs text-slate-500">{TIERS[tier].hint} · best match first</span>
-                      </div>
+                      <li className={`col-span-full ${view === 'compact' ? 'bg-slate-50 px-4 py-2' : `px-1 pb-0.5 ${i > 0 ? 'pt-4' : ''}`}`}>
+                        <div className="flex items-baseline gap-2">
+                          <span className={`h-2 w-2 shrink-0 translate-y-[-1px] rounded-full ${TIERS[tier].dot}`} />
+                          <h3 className="text-sm font-semibold text-slate-900">{TIERS[tier].title}</h3>
+                          <span className="text-xs text-slate-500">{TIERS[tier].hint} · best match first</span>
+                        </div>
+                      </li>
                     )}
-                    <JobCard job={job} onOpen={() => setOpenJob(job)} />
-                  </li>
+                    <li className="min-w-0">
+                      {view === 'compact' ? (
+                        <JobRow job={job} onOpen={open} />
+                      ) : view === 'grid' || view === 'tiles' ? (
+                        <JobTile job={job} tile={view === 'tiles'} onOpen={open} />
+                      ) : (
+                        <JobCard job={job} onOpen={open} />
+                      )}
+                    </li>
+                  </Fragment>
                 )
               })}
             </ul>
@@ -499,7 +539,7 @@ export function JobsPage() {
         </section>
       )}
 
-      {result && <AllSitesPanel keywords={keywords} location={location} refreshKey={sitesKey} />}
+      <AllSitesDialog open={sitesOpen} onClose={() => setSitesOpen(false)} keywords={keywords} location={location} />
 
       <TimeRangeDialog
         open={timeOpen}
@@ -514,6 +554,7 @@ export function JobsPage() {
         facets={result?.facets ?? null}
         profileReady={result?.profileReady ?? false}
         jobBoards={jobBoards}
+        countFor={countFor}
         onSave={changeFilters}
         onClose={() => setFiltersOpen(false)}
       />
@@ -523,16 +564,15 @@ export function JobsPage() {
 }
 
 function JobCard({ job, onOpen }: { job: JobSummary; onOpen: () => void }) {
-  const tags = [job.jobType ? JOB_TYPE_LABELS[job.jobType] : job.employmentType, postedLabel(job.postedAt)].filter(Boolean)
   const m = job.match
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="card group block w-full p-4 text-left transition-all hover:border-indigo-300 hover:shadow-card-hover focus:outline-none focus:ring-2 focus:ring-indigo-400"
+      className="card group block w-full p-5 text-left transition-all hover:border-indigo-300 hover:shadow-card-hover focus:outline-none focus:ring-2 focus:ring-indigo-400"
     >
       <div className="flex items-start gap-3">
-        <CompanyLogo name={job.company} logoUrl={job.logoUrl} size="md" />
+        <CompanyLogo name={job.company} logoUrl={job.logoUrl} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
             <h3 className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-slate-900 group-hover:text-indigo-700">{job.title}</h3>
@@ -578,11 +618,25 @@ function JobCard({ job, onOpen }: { job: JobSummary; onOpen: () => void }) {
             job.snippet && <p className="mt-2 line-clamp-2 text-sm text-slate-500">{job.snippet}</p>
           )}
 
-          <p className="mt-2 flex flex-wrap gap-x-3 text-xs text-slate-500">
-            {tags.map((t) => (
-              <span key={t}>{t}</span>
-            ))}
-            {job.experienceRange && <span>{job.experienceRange === '0-1' ? 'Fresher' : `${job.experienceRange} yrs`}</span>}
+          <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
+            {job.jobType || job.employmentType ? (
+              <span className="inline-flex items-center gap-1">
+                <Briefcase className="h-3.5 w-3.5 text-slate-400" />
+                {job.jobType ? JOB_TYPE_LABELS[job.jobType] : job.employmentType}
+              </span>
+            ) : null}
+            {postedLabel(job.postedAt) && (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5 text-slate-400" />
+                {postedLabel(job.postedAt)}
+              </span>
+            )}
+            {job.experienceRange && (
+              <span className="inline-flex items-center gap-1">
+                <GraduationCap className="h-3.5 w-3.5 text-slate-400" />
+                {job.experienceRange === '0-1' ? 'Fresher' : `${job.experienceRange} yrs`}
+              </span>
+            )}
             {job.salary && <span className="font-medium text-slate-700">{job.salary}</span>}
             {job.applyBy &&
               (() => {

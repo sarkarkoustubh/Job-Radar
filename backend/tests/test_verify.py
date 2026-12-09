@@ -353,7 +353,7 @@ def test_best_match_puts_eligible_jobs_first(api: TestClient, isolated_env: dict
     queued: list[int] = []
     monkeypatch.setattr(service, "_run_company_fetch", fake_fetch)
     monkeypatch.setattr(service, "enqueue", lambda ids, priority=1: queued.extend(ids))
-    directory = api.get("/api/companies", params={"limit": 200}).json()  # also creates the profile
+    directory = api.get("/api/companies", params={"limit": 5000}).json()  # also creates the profile
     with isolated_env["SessionLocal"]() as db:
         prof = db.scalars(select(Profile)).first()
         who = prof.get_who_i_am()

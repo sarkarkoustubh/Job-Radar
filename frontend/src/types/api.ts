@@ -301,6 +301,10 @@ export interface JobFacets {
   posted: Record<string, number>
   verification: Partial<Record<VerifyStatus, number>>
   eligibility: Partial<Record<EligibilityStatus, number>>
+  /** Jobs per place (the first part of the location). */
+  locations: Record<string, number>
+  /** Jobs whose last date to apply is within 3, 7 and 14 days. */
+  closing: Record<string, number>
 }
 
 export interface JobSearchRequest {
@@ -328,6 +332,9 @@ export interface JobSearchRequest {
   postedTo?: string | null
   verification?: 'all' | 'verified'
   eligibility?: 'eligible' | 'possible' | null
+  locations?: string[]
+  closingWithinDays?: number | null
+  hideNotEligible?: boolean
 }
 
 /** One website from the job-sources list (GET /api/jobs/sites). */

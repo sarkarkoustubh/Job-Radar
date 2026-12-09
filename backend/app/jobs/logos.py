@@ -76,10 +76,32 @@ def _visible_on_white(pix: object) -> bool:
     return seen > 0 and shown / seen >= 0.02
 
 
+def _ico_to_png(data: bytes) -> bytes | None:
+    """PyMuPDF cannot read .ico files (many big sites only have a favicon.ico): decode the largest size with Pillow."""
+    try:
+        import io
+
+        from PIL import Image
+
+        with Image.open(io.BytesIO(data)) as img:
+            if img.format != "ICO":
+                return None
+            sizes = sorted(getattr(img, "ico", None).sizes()) if getattr(img, "ico", None) else []
+            if sizes:
+                img.size = sizes[-1]
+            out = io.BytesIO()
+            img.convert("RGBA").save(out, "PNG")
+            return out.getvalue()
+    except Exception:
+        return None
+
+
 def _to_png(data: bytes, content_type: str) -> tuple[bytes, int] | None:
     """PNG bytes and the icon's smaller side in pixels; None when the image cannot be read."""
     import pymupdf as fitz
 
+    if data[:4] == b"\x00\x00\x01\x00":  # ICO header
+        data = _ico_to_png(data) or data
     try:
         if "svg" in content_type or data.lstrip()[:5] in (b"<svg ", b"<?xml"):
             doc = fitz.open(stream=data, filetype="svg")

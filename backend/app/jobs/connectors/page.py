@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urljoin, urlparse
@@ -24,6 +25,7 @@ from app.jobs.text import clean_text, html_to_text, looks_remote, strip_tags, to
 
 MAX_PAGE_BYTES = 3_000_000
 MAX_AI_CHARS = 30_000
+_browser_skip: dict[str, float] = {}  # page address -> when the headless browser may try it again
 
 
 class _PageParser(HTMLParser):
@@ -235,10 +237,31 @@ def jobs_from_ai(text: str, links: list[tuple[str, str]], page_url: str, company
 # --------------------------------------------------------------------------- entry point
 
 
-def fetch_page(client: httpx.Client, params: dict[str, str], query: Query) -> FetchResult:
-    url = params["url"]
-    company = params.get("name", "")
-    final_url, html = fetch_page_html(client, url)
+_JOB_HREF = re.compile(r"/(jobs?|positions?|openings?|vacanc(?:y|ies)|requisitions?|job-?details?|careers?/[^/]+/[^/]+)/[^/?#]*\d|[?&](job_?id|req_?id|jid|requisition)=", re.I)
+_NOT_TITLE = re.compile(r"^(apply|view|read more|learn more|see all|all jobs|search|login|sign in|home|careers?|jobs?|next|previous|load more|"
+                        r"view all|view job|view details|details|show more|\d+)$", re.I)
+
+
+def jobs_from_links(links: list[tuple[str, str]], page_url: str, company: str) -> list[JobItem]:
+    """Job links on a page whose list was drawn by JavaScript: links that look like a single job's page, with
+    the link text as the title. Needs at least 3 distinct jobs, so a stray link is not taken for a job list."""
+    seen: set[str] = set()
+    items: list[JobItem] = []
+    for label, href in links:
+        if href.startswith(("mailto:", "tel:", "javascript:", "#")):
+            continue
+        url = urljoin(page_url, href).split("#")[0]
+        title = re.sub(r"\s+", " ", label).strip()
+        if not (8 <= len(title) <= 140) or _NOT_TITLE.match(title) or not _JOB_HREF.search(url) or url in seen:
+            continue
+        seen.add(url)
+        items.append(JobItem(source="page", external_id=f"{urlparse(page_url).netloc}:{url}:{title}"[:250],
+                             title=title, company=company, url=url))
+    return items if len(items) >= 3 else []
+
+
+def _read_html(html: str, final_url: str, company: str, *, rendered: bool) -> tuple[list[JobItem], str, bool]:
+    """(jobs, method, page had text). Structured data first, then the AI reader, then (rendered pages) job links."""
     parser = _PageParser()
     try:
         parser.feed(html)
@@ -247,15 +270,39 @@ def fetch_page(client: httpx.Client, params: dict[str, str], query: Query) -> Fe
         pass
     items = jobs_from_jsonld(parser.jsonld, final_url, company)
     if items:
-        return FetchResult(items=items, complete=True, meta={"method": "structured"})
+        return items, "structured", True
     text = html_to_text(html)
     ai_items = jobs_from_ai(text, parser.links, final_url, company) if len(text) > 200 else None
     if ai_items:
-        return FetchResult(items=ai_items, complete=True, meta={"method": "ai"})
-    if len(text) < 500:
+        return ai_items, "ai", True
+    if rendered:
+        link_items = jobs_from_links(parser.links, final_url, company)
+        if link_items:
+            return link_items, "links", True
+    return [], ("ai-none" if ai_items is None else "ai-empty") if len(text) >= 500 else "js", len(text) >= 500
+
+
+def fetch_page(client: httpx.Client, params: dict[str, str], query: Query) -> FetchResult:
+    url = params["url"]
+    company = params.get("name", "")
+    final_url, html = fetch_page_html(client, url)
+    items, method, has_text = _read_html(html, final_url, company, rendered=False)
+    if items:
+        return FetchResult(items=items, complete=True, meta={"method": method})
+    # nothing in the plain HTML: let a headless browser run the page's JavaScript (when set up) and read again
+    from app.jobs.connectors.browser import render_page
+
+    if time.time() >= _browser_skip.get(final_url, 0):  # a page the browser found nothing on is not tried again for a day
+        shown = render_page(final_url)
+        if shown:
+            items, method, has_text = _read_html(shown[1], shown[0], company, rendered=True)
+            if items:
+                return FetchResult(items=items, complete=True, meta={"method": "browser-" + method})
+            _browser_skip[final_url] = time.time() + 24 * 3600
+    if not has_text:
         msg = ("This page loads its job list with JavaScript, so no jobs could be read from it. "
                "Try pasting the link of the page that shows the actual list of jobs.")
-    elif ai_items is None:
+    elif method == "ai-none":
         msg = "No job listings could be read from this page automatically."
     else:
         msg = "No job openings were found on this page."
