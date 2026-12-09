@@ -34,6 +34,14 @@ def _no_gemini_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _fresh_site_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each test starts with no site marked busy by an earlier test."""
+    from app.jobs import http as jobs_http
+
+    monkeypatch.setattr(jobs_http, "site_gate", jobs_http._SiteGate())
+
+
+@pytest.fixture(autouse=True)
 def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     """Real HTTP requests fail in tests; job-source tests use httpx.MockTransport with sample responses."""
 

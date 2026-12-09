@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
-from concurrent.futures import ThreadPoolExecutor
+import time
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -36,8 +38,20 @@ TTL_FULL = timedelta(hours=6)  # whole job lists (Greenhouse, Lever, Ashby, care
 TTL_QUERY = timedelta(hours=2)  # keyword searches on large boards
 STALE_AFTER = timedelta(days=21)  # searched-board jobs not seen again for this long are dropped
 RETRY_AFTER_ERROR = timedelta(minutes=15)  # a site that failed (often rate limits) is left alone this long
-MAX_WORKERS = 12
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.environ.get(name, default)))
+    except ValueError:
+        return default
+
+
+# Companies are read in parallel, one request each at a time; http.site_gate keeps every site's own limit.
+MAX_WORKERS = _env_int("JOB_RADAR_MAX_WORKERS", 16)
 MAX_REFRESH_PER_SEARCH = 60  # careers pages read in one search; the rest wait for the next one (oldest first)
+# a search answers after this long with what it has; slower sites are read again on the next search
+SEARCH_BUDGET_S = float(_env_int("JOB_RADAR_SEARCH_BUDGET_S", 45))
 
 _board_cache: dict[str, datetime] = {}
 
@@ -316,20 +330,52 @@ def refresh_sources(
             statuses.append({"name": BOARD_NAMES[b], "board": b, "ok": True, "message": None, "newJobs": 0, "refreshed": False})
     if not todo and not board_todo:
         return statuses
-    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        company_futures = [
-            (c, pool.submit(_run_company_fetch, c.platform, {**c.params, "name": c.name}, query)) for c in todo
-        ]
-        board_futures = [(b, pool.submit(_run_board_fetch, b, query)) for b in board_todo]
-        for c, fut in company_futures:
-            statuses.append(_apply_company_result(db, c, fut.result(), query, now))
-        for b, fut in board_futures:
-            result = fut.result()
-            _seen, new = save_items(db, result.items, None, now)
-            if not result.error:
-                _board_cache[f"{b}|{query.cache_key}"] = now
-            statuses.append({"name": BOARD_NAMES[b], "board": b, "ok": not result.error, "message": result.error,
-                             "newJobs": new, "refreshed": True})
+    pool = ThreadPoolExecutor(max_workers=MAX_WORKERS, thread_name_prefix="jobfetch")
+    pending: dict[Future[FetchResult], tuple[str, Company | str]] = {}
+    for c in todo:
+        pending[pool.submit(_run_company_fetch, c.platform, {**c.params, "name": c.name}, query)] = ("company", c)
+    for b in board_todo:
+        pending[pool.submit(_run_board_fetch, b, query)] = ("board", b)
+    results: dict[int | str, dict[str, Any]] = {}
+    deadline = time.monotonic() + SEARCH_BUDGET_S
+    try:
+        # save each source as soon as it answers, so one slow site never holds up the others
+        while pending:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                break
+            done, _ = wait(pending, timeout=left, return_when=FIRST_COMPLETED)
+            for fut in done:
+                kind, source = pending.pop(fut)
+                if kind == "company":
+                    assert isinstance(source, Company)
+                    results[source.id] = _apply_company_result(db, source, fut.result(), query, now)
+                else:
+                    assert isinstance(source, str)
+                    result = fut.result()
+                    _seen, new = save_items(db, result.items, None, now)
+                    if not result.error:
+                        _board_cache[f"{source}|{query.cache_key}"] = now
+                    results[source] = {"name": BOARD_NAMES[source], "board": source, "ok": not result.error,
+                                       "message": result.error, "newJobs": new, "refreshed": True}
+    finally:
+        # sites still answering are left to finish on their own; their companies stay due for the next search
+        pool.shutdown(wait=False, cancel_futures=True)
+    if pending:
+        logger.info("Search time limit reached; %d sources still reading", len(pending))
+    for kind, source in pending.values():
+        if kind == "company":
+            assert isinstance(source, Company)
+            results[source.id] = {"name": source.name, "companyId": source.id, "ok": True,
+                                  "message": "Still reading this site. Search again in a minute to include it.",
+                                  "jobCount": source.job_count, "newJobs": 0, "refreshed": False}
+        else:
+            assert isinstance(source, str)
+            results[source] = {"name": BOARD_NAMES[source], "board": source, "ok": True,
+                               "message": "Still searching this job board. Search again in a minute.",
+                               "newJobs": 0, "refreshed": False}
+    # same order as asked for, whatever order the sites answered in
+    statuses += [results[c.id] for c in todo] + [results[b] for b in board_todo]
     db.execute(delete(JobPosting).where(JobPosting.company_id.is_(None), JobPosting.last_seen_at < now - STALE_AFTER))
     # jobs whose last date to apply passed more than a week ago
     db.execute(delete(JobPosting).where(JobPosting.apply_by.is_not(None),

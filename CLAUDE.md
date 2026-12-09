@@ -28,7 +28,7 @@ Read before larger changes: [docs/RESUME_PARSER.md](docs/RESUME_PARSER.md) (pars
 ## Commands (run from the repo root)
 
 ```powershell
-.venv\Scripts\python.exe -m pytest -q                         # 158 tests, offline (network blocked), ~15 s
+.venv\Scripts\python.exe -m pytest -q                         # 177 tests, offline (network blocked), ~15 s
 cd backend; ..\.venv\Scripts\python.exe -m tests.resume_eval  # per-field accuracy on 14 sample resumes
 $env:PYTHONPATH = "backend"; .venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 npm.cmd --prefix frontend run dev                             # :5173, proxies /api to :8000
@@ -51,7 +51,7 @@ backend/app/
   api/               resume.py (/api/resume: parse, options, profile form get/save), profiles.py (/api/profiles),
                      jobs.py (/api/companies: directory, selection, custom careers URL; /api/jobs: search, detail, insights),
                      alerts.py (/api/alerts: saved searches, new-job counts, hourly background check)
-  jobs/              models.py (JobItem, SourceSpec, Query) · http.py (client, retries, public-URL + robots checks) ·
+  jobs/              models.py (JobItem, SourceSpec, Query) · http.py (client, retries, per-site limits, public-URL + robots checks) ·
                      text.py (HTML→text, dates, location matching) · detect.py (careers URL → platform) ·
                      connectors/ (ats.py: Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Amazon ·
                      page.py: any careers page via JSON-LD or Gemini · feeds.py: government/academic RSS feeds ·
@@ -74,7 +74,8 @@ backend/app/
   db/                database.py, models.py (Profile, Setting, Company, ProfileCompany, JobPosting, JobInsight, SavedSearch)
 backend/tests/       conftest.py (no keys, no network, temp SQLite) · test_resume_parser.py · test_jobs.py · test_matching.py · test_insights.py · test_phase4.py · test_ai_fallback.py · test_verify.py · test_sources.py ·
                      resume_samples.py · resume_eval.py
-frontend/src/        App.tsx · api/client.ts · types/api.ts · pages/ (Welcome, ProfileFormPage, JobsPage) ·
+frontend/src/        App.tsx · auth.ts (Supabase sign-in) · searchCache.ts (saved searches in IndexedDB, cleared on sign-out) ·
+                     data/profileOptions.ts (manual-form menus, from JOB_RADAR_FIELD_OPTIONS.md) · api/client.ts · types/api.ts · pages/ (Welcome, ProfileFormPage, JobsPage) ·
                      components/Layout.tsx · components/form/fields.tsx · components/jobs/ (CompanyPicker, JobDetailPanel,
                      CompanyLogo, Filters (filter window, applied-filter tags, days slider), SourceChooser (where to look + time range), Official, AllSites, Match, Insights)
 ```
@@ -94,7 +95,9 @@ frontend/src/        App.tsx · api/client.ts · types/api.ts · pages/ (Welcome
 6. **Job sources are read politely.** Only public job feeds and pages; an honest user agent (no browser
    impersonation); robots.txt is respected for pages read directly; user-supplied URLs must be public
    (no local/private addresses); a site that fails is left alone for 15 minutes. No LinkedIn/Naukri/Indeed
-   scraping. Job-board keys (`ADZUNA_*`, `JOOBLE_API_KEY`, `SERPAPI_KEY`) are developer-only, like the Gemini key.
+   scraping. Requests go through `http.request`, which keeps each site's limit (`site_gate`: at most 2 at
+   once, 0.3 s apart, and a shared pause when a site answers 429) however many companies are read in
+   parallel. Job-board keys (`ADZUNA_*`, `JOOBLE_API_KEY`, `SERPAPI_KEY`) are developer-only, like the Gemini key.
 
 ## Conventions
 

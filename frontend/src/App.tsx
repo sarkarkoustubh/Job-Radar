@@ -9,6 +9,7 @@ import { AccountSetup } from './pages/AccountSetup'
 import { authEnabled, signOut, useSession } from './auth'
 import { ACCOUNT_INCOMPLETE, api } from './api/client'
 import type { AccountStatus } from './types/api'
+import { forgetOtherUsers } from './searchCache'
 
 // The step-by-step manual form carries large option lists, so it loads only when opened.
 const ManualEntry = lazy(() => import('./pages/ManualEntry').then((mod) => ({ default: mod.ManualEntry })))
@@ -23,6 +24,11 @@ export function App() {
   const [account, setAccount] = useState<AccountStatus | null>(null)
   const [accountError, setAccountError] = useState(false)
   const userId = session?.user.id
+
+  // saved searches in this browser belong to one account: drop any left by someone else
+  useEffect(() => {
+    if (authEnabled && userId) void forgetOtherUsers(userId).catch(() => undefined)
+  }, [userId])
 
   useEffect(() => {
     if (!authEnabled || !userId) {

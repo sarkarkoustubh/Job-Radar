@@ -13,11 +13,20 @@ import { activeFilterCount, AppliedFilters, DEFAULT_FILTERS, FilterButton, Filte
 import { EligibilityPill, VerifyBadge } from '../components/jobs/Official'
 import { AllSitesDialog } from '../components/jobs/AllSites'
 import { SourceChooser, SourceSummary, TimeRangeDialog } from '../components/jobs/SourceChooser'
+import { loadSearch, saveSearch, searchKey } from '../searchCache'
 
 const POLL_MS = 8000
 const MAX_POLLS = 45 // about six minutes of checking official websites in the background
 const PAGE_SIZE = 30
 const DEFAULT_DAYS = 30
+function savedAgo(t: number): string {
+  const min = Math.round((Date.now() - t) / 60000)
+  if (min < 1) return 'just now'
+  if (min < 60) return `${min} min ago`
+  const h = Math.round(min / 60)
+  return `${h} ${h === 1 ? 'hour' : 'hours'} ago`
+}
+
 type SearchOpts = { refresh?: boolean; offset?: number; keywords?: string; location?: string; alertId?: number | null }
 
 function filtersFrom(search: JobSearchRequest): JobFilters {
@@ -76,6 +85,9 @@ export function JobsPage() {
   const searchId = useRef(0)
   const polls = useRef(0)
   const [sitesOpen, setSitesOpen] = useState(false)
+  // when the list on screen is a saved one from this browser (shown while the server checks for new jobs)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
+  const sources = useRef<number[]>([]) // the sources the current search reads, for the saved-search key
 
   const request = useCallback(
     (f: JobFilters, extra: SearchOpts = {}): JobSearchRequest => ({
@@ -113,10 +125,23 @@ export function JobsPage() {
       polls.current = 0
       setSearching(true)
       setError(null)
+      setSavedAt(null)
+      const req = request(f, opts)
+      const key = await searchKey(req, sources.current).catch(() => null)
+      // a search run before: show the saved list at once (unless the user asked to read the sites again)
+      if (key && !opts.refresh) {
+        const saved = await loadSearch(key).catch(() => null)
+        if (saved && id === searchId.current) {
+          setResult(saved.response)
+          setSavedAt(saved.savedAt)
+        }
+      }
       try {
-        const res = await api.searchJobs(request(f, opts))
+        const res = await api.searchJobs(req)
         if (id !== searchId.current) return // a newer search has started
         setResult(res)
+        setSavedAt(null)
+        if (key) void saveSearch(key, res)
       } catch (e) {
         if (id === searchId.current) setError(e instanceof ApiError ? e.detail : 'The search failed. Please try again.')
       } finally {
@@ -185,6 +210,7 @@ export function JobsPage() {
     // with nothing ticked, "only jobs I can apply for" looks through every source
     const ids = picked.size === 0 && eligibleOnly ? (directory ?? []).map((c) => c.id) : [...picked]
     if (picked.size === 0 && eligibleOnly) setPicked(new Set(ids))
+    sources.current = ids
     try {
       await api.setCompanies(ids)
     } catch {
@@ -412,7 +438,13 @@ export function JobsPage() {
       )}
 
       {result && (
-        <section className={`space-y-3 ${searching ? 'opacity-60 transition-opacity' : ''}`}>
+        <section className={`space-y-3 ${searching && savedAt === null ? 'opacity-60 transition-opacity' : ''}`}>
+          {savedAt !== null && (
+            <p className="flex items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50/60 px-3 py-2 text-xs text-indigo-900">
+              {searching && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Showing your saved results from {savedAgo(savedAt)}.{searching ? ' Checking for new jobs…' : ''}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-3">
             <FilterButton count={activeFilterCount(filters)} onClick={() => setFiltersOpen(true)} />
             <h2 className="text-base font-semibold text-slate-900">
