@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth import require_profile
 from app.db.database import get_db
 from app.db.models import Profile, Setting, utcnow
 from app.schemas import MatchMode, ProfileWhatIWant, ProfileWhoIAm
@@ -75,6 +76,10 @@ def ensure_default_profile(db: Session) -> Profile:
 
 @router.get("")
 def list_profiles(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    own = require_profile()
+    if own is not None:  # signed in: only the user's own profile
+        prof = db.get(Profile, own)
+        return [serialize_profile(prof)] if prof else []
     ensure_default_profile(db)
     profiles = db.scalars(select(Profile).order_by(Profile.is_default.desc(), Profile.id.asc())).all()
     return [serialize_profile(p) for p in profiles]
@@ -82,6 +87,7 @@ def list_profiles(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
 
 @router.get("/{profile_id}")
 def get_profile(profile_id: int, db: Session = Depends(get_db)) -> dict[str, Any]:
+    require_profile(profile_id)
     prof = db.get(Profile, profile_id)
     if prof is None:
         raise HTTPException(status_code=404, detail=f"Profile {profile_id} not found")
@@ -90,6 +96,8 @@ def get_profile(profile_id: int, db: Session = Depends(get_db)) -> dict[str, Any
 
 @router.post("")
 def create_profile(payload: ProfileCreatePayload, db: Session = Depends(get_db)) -> dict[str, Any]:
+    if require_profile() is not None:
+        raise HTTPException(status_code=403, detail="Each account has one profile.")
     if payload.is_default:
         for existing in db.scalars(select(Profile).where(Profile.is_default.is_(True))).all():
             existing.is_default = False
@@ -109,6 +117,7 @@ def create_profile(payload: ProfileCreatePayload, db: Session = Depends(get_db))
 
 @router.put("/{profile_id}")
 def update_profile(profile_id: int, payload: ProfileUpdatePayload, db: Session = Depends(get_db)) -> dict[str, Any]:
+    signed_in = require_profile(profile_id) is not None
     prof = db.get(Profile, profile_id)
     if prof is None:
         raise HTTPException(status_code=404, detail=f"Profile {profile_id} not found")
@@ -120,7 +129,7 @@ def update_profile(profile_id: int, payload: ProfileUpdatePayload, db: Session =
         prof.set_who_i_am(ProfileWhoIAm.model_validate({**prof.get_who_i_am().model_dump(), **payload.who_i_am}))
     if payload.what_i_want is not None:
         prof.set_what_i_want(ProfileWhatIWant.model_validate({**prof.get_what_i_want().model_dump(), **payload.what_i_want}))
-    if payload.is_default is True:
+    if payload.is_default is True and not signed_in:  # "default" only means something without accounts
         for other in db.scalars(select(Profile).where(Profile.id != prof.id)).all():
             other.is_default = False
         prof.is_default = True
@@ -135,6 +144,8 @@ def update_profile(profile_id: int, payload: ProfileUpdatePayload, db: Session =
 
 @router.delete("/{profile_id}")
 def delete_profile(profile_id: int, db: Session = Depends(get_db)) -> dict[str, Any]:
+    if require_profile(profile_id) is not None:
+        raise HTTPException(status_code=403, detail="Each account has one profile.")
     prof = db.get(Profile, profile_id)
     if prof is None:
         raise HTTPException(status_code=404, detail=f"Profile {profile_id} not found")

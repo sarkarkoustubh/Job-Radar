@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from typing import Any
 
-from sqlalchemy import Engine, create_engine, event, inspect, text
+from sqlalchemy import Engine, String, create_engine, event, inspect, text
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.config import DATABASE_URL, ensure_data_dirs
 
@@ -14,15 +17,48 @@ class Base(DeclarativeBase):
     """Base declarative class for the ORM models."""
 
 
+@compiles(String, "postgresql")
+def _pg_string(type_: String, compiler: Any, **kw: Any) -> str:
+    """Plain text columns have no length limit on Postgres.
+
+    SQLite ignores ``String(300)`` lengths, so the app never had to keep within them; Postgres would refuse a
+    longer value. ``VARCHAR`` without a length behaves like SQLite.
+    """
+    if type(type_) is String:
+        return "VARCHAR"
+    return compiler.visit_string(type_, **kw)
+
+
+def _strip_nul(value: Any) -> Any:
+    """Postgres refuses the NUL character inside text; scraped pages sometimes contain it."""
+    if isinstance(value, str):
+        return value.replace("\x00", "") if "\x00" in value else value
+    if isinstance(value, dict):
+        return {k: _strip_nul(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(_strip_nul(v) for v in value)
+    return value
+
+
 def create_sqlite_engine(database_url: str = DATABASE_URL) -> Engine:
-    """Create a SQLAlchemy Engine tuned for local SQLite concurrency."""
+    """Create the SQLAlchemy Engine: SQLite locally, Postgres (Supabase) when its address is set."""
     is_sqlite = database_url.startswith("sqlite")
-    connect_args = {"check_same_thread": False} if is_sqlite else {}
-    eng = create_engine(
-        database_url,
-        connect_args=connect_args,
-        future=True,
-    )
+    if is_sqlite:
+        eng = create_engine(database_url, connect_args={"check_same_thread": False}, future=True)
+    else:
+        # Supabase's pooler hands out connections per transaction: keep none open here (NullPool) and turn off
+        # server-side prepared statements, which a transaction pooler cannot keep between transactions.
+        eng = create_engine(
+            database_url,
+            poolclass=NullPool,
+            pool_pre_ping=True,
+            connect_args={"prepare_threshold": None, "connect_timeout": 10},
+            future=True,
+        )
+
+        @event.listens_for(eng, "before_cursor_execute", retval=True)
+        def _clean_params(_conn, _cursor, statement, parameters, _context, _executemany):  # type: ignore[no-untyped-def]
+            return statement, _strip_nul(parameters)
 
     if is_sqlite:
         @event.listens_for(eng, "connect")
@@ -71,6 +107,20 @@ def init_db(target_engine: Engine | None = None) -> None:
 
     Base.metadata.create_all(bind=bind_engine)
     add_missing_columns(bind_engine)
+    if bind_engine.dialect.name == "postgresql":
+        lock_public_api(bind_engine)
+
+
+def lock_public_api(bind_engine: Engine) -> None:
+    """Row Level Security on every table, with no policy: Supabase's public API (anon key) can read nothing.
+
+    The backend connects with the database password as the tables' owner, which is not limited by RLS, so the
+    app itself works as before. Run on every start, so a table added later is never left open.
+    """
+    with bind_engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            conn.execute(text(f'ALTER TABLE "{table.name}" ENABLE ROW LEVEL SECURITY'))
+            conn.execute(text(f'REVOKE ALL ON TABLE "{table.name}" FROM anon, authenticated'))
 
 
 def add_missing_columns(bind_engine: Engine) -> list[str]:

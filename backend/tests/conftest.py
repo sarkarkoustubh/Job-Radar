@@ -28,7 +28,8 @@ def _no_gemini_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     monkeypatch.setattr(app_config.settings, "gemini_api_key", "")
     monkeypatch.setattr(app_config, "DB_PATH", tmp_path / "no-real-db" / "job_radar.db")
-    for key in ("ADZUNA_APP_ID", "ADZUNA_APP_KEY", "JOOBLE_API_KEY", "SERPAPI_KEY", "NVIDIA_API_KEY", "NVIDIA_MODEL"):
+    for key in ("ADZUNA_APP_ID", "ADZUNA_APP_KEY", "JOOBLE_API_KEY", "SERPAPI_KEY", "NVIDIA_API_KEY", "NVIDIA_MODEL",
+                "SUPABASE_URL", "SUPABASE_JWT_SECRET", "DATABASE_URL", "JOB_RADAR_DATABASE_URL"):
         monkeypatch.delenv(key, raising=False)
 
 

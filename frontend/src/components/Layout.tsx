@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { Briefcase, Home, PanelLeftClose, PanelLeftOpen, Radar, UserCheck, WifiOff } from 'lucide-react'
+import { Briefcase, Home, LogOut, PanelLeftClose, PanelLeftOpen, Radar, UserCheck, WifiOff } from 'lucide-react'
 import { api } from '../api/client'
+import { authEnabled, signOut, useSession } from '../auth'
 
 const NAV_ITEMS = [
   { to: '/', label: 'Home', icon: Home, end: true },
@@ -58,6 +59,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const width = useLocation().pathname.startsWith('/jobs') ? 'max-w-7xl' : 'max-w-5xl'
   const [offline, setOffline] = useState(false)
   const newJobs = useNewJobCount()
+  const { session } = useSession()
+  const email = session?.user.email ?? ''
   // collapsed = icons only; remembered between visits (small screens start collapsed)
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     const saved = localStorage.getItem(SIDEBAR_KEY)
@@ -141,6 +144,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <WifiOff className="h-4 w-4 shrink-0" />
               {!collapsed && 'Server offline'}
             </div>
+          )}
+          {authEnabled && (
+            <button
+              type="button"
+              onClick={() => signOut()}
+              className={`flex w-full items-center rounded-lg py-2 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800 ${
+                collapsed ? 'justify-center' : 'gap-3 px-3'
+              }`}
+              title={email ? `Signed in as ${email}. Sign out` : 'Sign out'}
+            >
+              <LogOut className="h-[18px] w-[18px] shrink-0" />
+              {!collapsed && (
+                <span className="min-w-0 text-left">
+                  <span className="block">Sign out</span>
+                  {email && <span className="block truncate text-[11px] text-slate-400">{email}</span>}
+                </span>
+              )}
+            </button>
           )}
           <button
             type="button"

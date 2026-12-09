@@ -4,11 +4,18 @@ import { Layout } from './components/Layout'
 import { Welcome } from './pages/Welcome'
 import { ProfileFormPage } from './pages/ProfileFormPage'
 import { JobsPage } from './pages/JobsPage'
+import { Login } from './pages/Login'
+import { authEnabled, useSession } from './auth'
 
 // The step-by-step manual form carries large option lists, so it loads only when opened.
 const ManualEntry = lazy(() => import('./pages/ManualEntry').then((mod) => ({ default: mod.ManualEntry })))
 
 export function App() {
+  const { session, loading } = useSession()
+  if (authEnabled && loading) {
+    return <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">Loading…</div>
+  }
+  if (authEnabled && !session) return <Login />
   return (
     <BrowserRouter>
       <Layout>

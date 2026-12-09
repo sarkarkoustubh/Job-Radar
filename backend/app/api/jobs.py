@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.profiles import ensure_default_profile
+from app.auth import require_profile
 from app.db.database import get_db
 from app.db.models import Company, Profile, SavedSearch
 from app.jobs.connectors.apis import usajobs_configured
@@ -46,6 +47,9 @@ jobs_router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
 
 def _profile_id(db: Session, profile_id: int | None) -> int:
+    own = require_profile(profile_id)  # with sign-in on, always the signed-in user's own profile
+    if own is not None:
+        return own
     if profile_id is None:
         return ensure_default_profile(db).id
     if db.get(Profile, profile_id) is None:

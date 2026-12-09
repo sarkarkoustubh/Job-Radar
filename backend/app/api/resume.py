@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
+from app.auth import require_profile
 from app.api.profiles import serialize_profile
 from app.db.database import get_db
 from app.ai.provider import get_configured_api_key
@@ -72,6 +73,7 @@ def form_options() -> dict[str, Any]:
 @router.put("/profiles/{profile_id}/form")
 def save_profile_form(profile_id: int, form: ProfileForm, db: Session = Depends(get_db)) -> dict[str, Any]:
     """Save the reviewed form to a profile and refresh its derived facts ("Who I am")."""
+    require_profile(profile_id)
     profile = db.get(Profile, profile_id)
     if profile is None:
         raise HTTPException(status_code=404, detail=f"Profile {profile_id} not found")
@@ -91,6 +93,7 @@ def save_profile_form(profile_id: int, form: ProfileForm, db: Session = Depends(
 @router.get("/profiles/{profile_id}/form", response_model=ProfileForm | None)
 def get_profile_form(profile_id: int, db: Session = Depends(get_db)) -> ProfileForm | None:
     """The form last saved for a profile, or null if it was never filled."""
+    require_profile(profile_id)
     profile = db.get(Profile, profile_id)
     if profile is None:
         raise HTTPException(status_code=404, detail=f"Profile {profile_id} not found")

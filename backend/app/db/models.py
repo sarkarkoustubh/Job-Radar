@@ -41,6 +41,8 @@ class Profile(Base):
     mode: Mapped[str] = mapped_column(String(32), default=MatchMode.hybrid.value, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # the Supabase Auth user this profile belongs to (sign-in on); empty for the local single-user profile
+    auth_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
 
     who_i_am_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
     what_i_want_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)

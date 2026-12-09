@@ -13,6 +13,7 @@ import type {
   ProfileSummary,
   ResumeParseResult,
 } from '../types/api'
+import { accessToken, authEnabled, supabase } from '../auth'
 import type { FullProfile, MatchMode, ProfileWhatIWant, ProfileWhoIAm } from '../types/manualProfile'
 
 const API_BASE = '/api'
@@ -30,13 +31,18 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = await accessToken()
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
       ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers ?? {}),
     },
   })
+  if (res.status === 401 && authEnabled) {
+    await supabase?.auth.signOut() // the sign-in ended: show the sign-in page again
+  }
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`
     try {

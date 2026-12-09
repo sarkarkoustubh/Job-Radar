@@ -37,8 +37,19 @@ DATA_DIR: Path = Path(os.environ.get("JOB_RADAR_DATA_DIR", str(PROJECT_ROOT / "d
 DB_PATH: Path = Path(os.environ.get("JOB_RADAR_DB_PATH", str(DATA_DIR / "job_radar.db")))
 FRONTEND_DIST_DIR: Path = PROJECT_ROOT / "frontend" / "dist"
 
-DATABASE_URL: str = os.environ.get(
-    "JOB_RADAR_DATABASE_URL", f"sqlite:///{DB_PATH.as_posix()}"
+
+
+def normalize_database_url(url: str) -> str:
+    """Use the psycopg 3 driver for Postgres addresses (Supabase gives ``postgres://`` or ``postgresql://``)."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+# A Postgres address (e.g. Supabase's pooler) when one is set; otherwise the local SQLite file.
+DATABASE_URL: str = normalize_database_url(
+    os.environ.get("JOB_RADAR_DATABASE_URL") or os.environ.get("DATABASE_URL") or f"sqlite:///{DB_PATH.as_posix()}"
 )
 
 # Free-tier model (no charge while the Google project has no billing account linked).
