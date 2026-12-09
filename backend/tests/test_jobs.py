@@ -492,7 +492,7 @@ def test_logo_endpoint(api: TestClient, isolated_env: dict[str, Any], monkeypatc
     from app.jobs import logos
 
     monkeypatch.setattr(logos.config, "DATA_DIR", isolated_env["data_dir"])
-    monkeypatch.setattr(logos, "find_logo", lambda client, domain: _png(64) if domain == "groww.in" else None)
+    monkeypatch.setattr(logos, "find_logo", lambda client, domain, name=None: _png(64) if domain == "groww.in" else None)
     groww = api.get("/api/companies", params={"q": "groww"}).json()[0]
     assert groww["logoUrl"] == f"/api/companies/{groww['id']}/logo"
     resp = api.get(groww["logoUrl"])
@@ -532,3 +532,46 @@ def test_place_of_groups_locations_for_the_filter():
     assert place_of(job("", True)) == "Remote"
     assert place_of(job("")) == "Not stated"
     assert place_of(job("PATNA")) == "Patna"
+
+
+def test_logo_prefers_the_logo_the_site_declares(monkeypatch: pytest.MonkeyPatch) -> None:
+    """schema.org Organization logo, then a header image marked "logo", beat a tiny favicon."""
+    import pymupdf as fitz
+
+    from app.jobs.logos import find_logo
+
+    monkeypatch.setattr(jobs_http, "_resolve", lambda host: ["93.184.216.34"])
+    home = ('<link rel="icon" sizes="16x16" href="/f16.png"><img class="nav-logo" alt="Acme" src="/brand.png">'
+            '<script type="application/ld+json">{"@type":"Organization","logo":{"url":"/ld-logo.png"}}</script>')
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/":
+            return httpx.Response(200, text=home, headers={"content-type": "text/html"})
+        sizes = {"/ld-logo.png": 300, "/brand.png": 90, "/f16.png": 16}
+        if req.url.path in sizes:
+            return httpx.Response(200, content=_png(sizes[req.url.path]), headers={"content-type": "image/png"})
+        return httpx.Response(404)
+
+    data = find_logo(client_for(handler), "acme.example")
+    assert data is not None and fitz.Pixmap(data).width == 300
+
+
+def test_logo_from_wikidata_needs_matching_website(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.jobs.logos import _wikidata_logo
+
+    monkeypatch.setattr(jobs_http, "_resolve", lambda host: ["93.184.216.34"])
+
+    def entity(site: str) -> dict:
+        return {"claims": {"P856": [{"mainsnak": {"datavalue": {"value": site}}}],
+                           "P154": [{"mainsnak": {"datavalue": {"value": "Acme logo.png"}}}]}}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if "wikidata.org" in req.url.host:
+            if req.url.params.get("action") == "wbsearchentities":
+                return httpx.Response(200, json={"search": [{"id": "Q1"}, {"id": "Q2"}]})
+            return httpx.Response(200, json={"entities": {"Q1": entity("https://other-acme.org/"),
+                                                          "Q2": entity("https://www.acme.example/")}})
+        return httpx.Response(200, content=_png(200), headers={"content-type": "image/png"})
+
+    assert _wikidata_logo(client_for(handler), "Acme (India)", "unrelated.example") is None  # no entry has this website
+    assert _wikidata_logo(client_for(handler), "Acme (India)", "acme.example") is not None

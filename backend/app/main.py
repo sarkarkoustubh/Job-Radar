@@ -32,7 +32,7 @@ async def lifespan(_app: FastAPI):
     with database.SessionLocal() as db:
         seed_directory(db)
     if "pytest" not in sys.modules:  # fetch company logos in the background (tests stay offline)
-        domains = [row["domain"] for row in load_directory() if row.get("domain")]
+        domains = [(row["domain"], row["name"]) for row in load_directory() if row.get("domain")]
         threading.Thread(target=warm_logo_cache, args=(domains,), daemon=True, name="logo-cache").start()
     stop = threading.Event()
     if "pytest" not in sys.modules:  # re-run saved searches (job alerts) every hour while the app is open

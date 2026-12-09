@@ -213,29 +213,75 @@ def test_google_careers_feed() -> None:
     assert "Build things." in (job.description or "")
 
 
-def test_changed_builtin_source_replaces_old_row(isolated_env) -> None:  # type: ignore[no-untyped-def]
-    """Google was a careers-page entry and became a feed entry: one row, selections moved."""
+def test_changed_builtin_source_updates_its_row_in_place(isolated_env) -> None:  # type: ignore[no-untyped-def]
+    """Google was a careers-page entry and became a feed entry: same row, so jobs and selections stay; no deletes."""
     import json
 
     from sqlalchemy import select
 
-    from app.db.models import Company, Profile, ProfileCompany
+    from app.db.models import Company, JobPosting, Profile, ProfileCompany
     from app.jobs.service import seed_directory
+    from app.db.models import utcnow
 
     with isolated_env["SessionLocal"]() as db:
         seed_directory(db)
         new = db.scalars(select(Company).where(Company.name == "Google")).one()
-        prof = Profile(name="t")
-        db.add(prof)
+        db.delete(new)  # as in a database seeded by the older directory: Google as a careers page
         db.flush()
         old = Company(name="Google", source_key="page:url=https://www.google.com/about/careers/applications/",
                       platform="page", params_json=json.dumps({"url": "https://www.google.com/about/careers/applications/"}),
                       is_builtin=True)
-        db.add(old)
+        prof = Profile(name="t")
+        db.add_all([old, prof])
         db.flush()
         db.add(ProfileCompany(profile_id=prof.id, company_id=old.id))
+        db.add(JobPosting(company_id=old.id, source="page", external_id="x", title="Old job", url="https://e.example/1",
+                          first_seen_at=utcnow(), last_seen_at=utcnow()))
         db.commit()
+        old_id = old.id
         seed_directory(db)
         rows = db.scalars(select(Company).where(Company.name == "Google")).all()
-        assert [c.id for c in rows] == [new.id]
-        assert db.scalars(select(ProfileCompany.company_id).where(ProfileCompany.profile_id == prof.id)).all() == [new.id]
+        assert [(c.id, c.platform) for c in rows] == [(old_id, "googlecareers")]
+        assert db.scalars(select(ProfileCompany.company_id).where(ProfileCompany.profile_id == prof.id)).all() == [old_id]
+        assert db.scalars(select(JobPosting.title).where(JobPosting.company_id == old_id)).all() == ["Old job"]
+
+
+def test_robots_longest_match_wins() -> None:
+    """microsoft.com's careers site: "Disallow: /" first, then Allow rules for the job API (the longest match wins)."""
+    from app.jobs.http import _robots_allow
+
+    robots = "User-agent: *\nDisallow: /\nAllow: /$\nAllow: /careers\nAllow: /api/pcsx\n"
+    assert _robots_allow(robots, "https://x.example/api/pcsx/search?domain=a.com")
+    assert _robots_allow(robots, "https://x.example/careers/job/1") and _robots_allow(robots, "https://x.example/")
+    assert not _robots_allow(robots, "https://x.example/private") and not _robots_allow(robots, "https://x.example/api/other")
+    own = "User-agent: jobradar\nDisallow: /\nUser-agent: *\nAllow: /\n"
+    assert not _robots_allow(own, "https://x.example/a")  # our own group beats "*"
+    assert _robots_allow("User-agent: *\nDisallow:\n", "https://x.example/a")  # empty Disallow allows everything
+    assert not _robots_allow("User-agent: *\nDisallow: /*.pdf$\n", "https://x.example/a.pdf")
+
+
+def test_eightfold_search_and_detail() -> None:
+    import httpx
+
+    from app.jobs.connectors import COMPANY_FETCHERS, fetch_detail
+    from app.jobs.http import make_client
+    from app.jobs.models import Query
+
+    pos = {"id": 77, "name": "Software Engineer 2", "locations": ["India, Telangana, Hyderabad"], "department": "Engineering",
+           "postedTs": 1796838755, "workLocationOption": "onsite", "positionUrl": "/careers/job/77"}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /\nAllow: /api/pcsx\n")
+        if req.url.path.endswith("/search"):
+            assert req.url.params["domain"] == "example.com" and req.url.params["query"] == "engineer"
+            return httpx.Response(200, json={"data": {"count": 1, "positions": [pos] if req.url.params["start"] == "0" else []}})
+        return httpx.Response(200, json={"data": {"jobDescription": "<p>Build <b>things</b></p>", "department": "Engineering"}})
+
+    with make_client(httpx.MockTransport(handler)) as client:
+        result = COMPANY_FETCHERS["eightfold"](client, {"host": "jobs.example.com", "domain": "example.com", "name": "Example"},
+                                               Query(keywords="engineer"))
+        job = result.items[0]
+        assert job.title == "Software Engineer 2" and job.company == "Example" and job.location == "India, Telangana, Hyderabad"
+        assert job.url == "https://jobs.example.com/careers/job/77" and job.posted_at == "2026-12-09"
+        assert fetch_detail(client, "eightfold", job.detail_ref or "")["description"] == "Build things"

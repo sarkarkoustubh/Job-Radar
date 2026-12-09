@@ -64,16 +64,37 @@ def load_directory() -> list[dict[str, Any]]:
 
 
 def seed_directory(db: Session) -> int:
-    """Add (or update) the built-in companies. Safe to run on every start."""
+    """Add (or update) the built-in companies. Safe to run on every start.
+
+    A built-in company whose source changed (e.g. Google: careers page -> its jobs feed) keeps its row: the row is
+    updated in place, so its saved jobs and the users' selections stay. Nothing is ever deleted here, which also
+    keeps two copies of the app with different directory versions from damaging each other's data.
+    """
+    rows = load_directory()
+    specs = [SourceSpec(platform=r["platform"], params=r.get("params") or {}) for r in rows]
+    wanted = {sp.key for sp in specs}
     existing = {c.source_key: c for c in db.scalars(select(Company)).all()}
+    by_name: dict[str, list[Company]] = {}
+    for c in existing.values():
+        if c.is_builtin and c.source_key not in wanted:
+            by_name.setdefault(c.name, []).append(c)  # built-in rows this directory version no longer lists
     added = 0
-    for row in load_directory():
-        spec = SourceSpec(platform=row["platform"], params=row.get("params") or {})
+    for row, spec in zip(rows, specs):
         comp = existing.get(spec.key)
         if comp is None:
-            comp = Company(source_key=spec.key, platform=spec.platform, params_json=json.dumps(spec.params))
-            db.add(comp)
-            added += 1
+            old = by_name.get(row["name"])
+            if old:  # same company, new source: reuse its row
+                comp = old.pop()
+                existing.pop(comp.source_key, None)
+                comp.source_key, comp.platform, comp.params_json = spec.key, spec.platform, json.dumps(spec.params)
+                comp.status, comp.status_message = "new", None
+                comp.set_fetch_state({})
+                existing[spec.key] = comp
+            else:
+                comp = Company(source_key=spec.key, platform=spec.platform, params_json=json.dumps(spec.params))
+                db.add(comp)
+                existing[spec.key] = comp
+                added += 1
         comp.name = row["name"]
         comp.careers_url = row.get("careers_url")
         comp.domain = row.get("domain")
@@ -81,29 +102,7 @@ def seed_directory(db: Session) -> int:
         comp.hq = row.get("hq")
         comp.is_builtin = True
     db.commit()
-    _replace_outdated_entries(db)
     return added
-
-
-def _replace_outdated_entries(db: Session) -> None:
-    """A built-in company whose source changed (e.g. Google: careers page -> its jobs feed) gets a new row.
-    Move the users' selections to the new row and remove the old one, so it is not listed twice."""
-    keys = {SourceSpec(platform=r["platform"], params=r.get("params") or {}).key for r in load_directory()}
-    rows = db.scalars(select(Company).where(Company.is_builtin.is_(True))).all()
-    current = {c.name: c for c in rows if c.source_key in keys}
-    for old in [c for c in rows if c.source_key not in keys]:
-        new = current.get(old.name)
-        if new is None:
-            continue  # no replacement: leave it alone
-        chosen = set(db.scalars(select(ProfileCompany.profile_id).where(ProfileCompany.company_id == new.id)).all())
-        for pc in db.scalars(select(ProfileCompany).where(ProfileCompany.company_id == old.id)).all():
-            if pc.profile_id in chosen:
-                db.delete(pc)
-            else:
-                pc.company_id = new.id
-        db.execute(delete(JobPosting).where(JobPosting.company_id == old.id))
-        db.delete(old)
-    db.commit()
 
 
 GOV_INDUSTRIES = {"Government jobs", "Academic & research", "International organisations"}
@@ -277,8 +276,21 @@ def save_items(db: Session, items: list[JobItem], company: Company | None, now: 
     return set(unique), new
 
 
+def _remember_detected_platform(db: Session, c: Company, result: FetchResult) -> None:
+    """A careers page whose jobs turned out to come from a hiring platform is switched to that platform, so the
+    next search reads the platform's feed directly (fast, complete) instead of rendering the page again."""
+    detected = result.meta.get("detected")
+    if c.platform != "page" or not isinstance(detected, dict) or not result.items:
+        return
+    spec = SourceSpec(platform=str(detected.get("platform")), params={str(k): str(v) for k, v in (detected.get("params") or {}).items()})
+    if spec.platform not in COMPANY_FETCHERS or db.scalar(select(Company.id).where(Company.source_key == spec.key)) is not None:
+        return
+    c.source_key, c.platform, c.params_json = spec.key, spec.platform, json.dumps(spec.params)
+
+
 def _apply_company_result(db: Session, c: Company, result: FetchResult, query: Query, now: datetime) -> dict[str, Any]:
     seen, new = save_items(db, result.items, c, now)
+    _remember_detected_platform(db, c, result)
     if result.complete and not result.error:
         stale = [p.id for p in db.scalars(select(JobPosting).where(JobPosting.company_id == c.id)).all()
                  if (p.source, p.external_id) not in seen]

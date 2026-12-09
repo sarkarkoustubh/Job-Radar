@@ -26,6 +26,7 @@ _EMBEDDED_RE = re.compile(
     r"|(?:jobs|careers)\.smartrecruiters\.com/[^\s\"'<>]+"
     r"|[a-z0-9\-]+\.wd\d+\.myworkdayjobs\.com/[^\s\"'<>]+"
     r"|wd\d+\.myworkdaysite\.com/[^\s\"'<>]+"
+    r"|[a-z0-9.\-]+/api/pcsx/[^\s\"'<>]*[?&]domain=[^&\s\"'<>]+"
     r")",
     re.IGNORECASE,
 )
@@ -63,12 +64,18 @@ def detect_source(url: str) -> SourceSpec | None:
         return SourceSpec(platform="smartrecruiters", params={"company": parts[0]})
     m = re.fullmatch(r"([a-z0-9\-]+)\.(wd\d+)\.myworkdayjobs\.com", host)
     if m:
-        site_parts = [x for x in parts if x.lower() not in _SKIP_WORKDAY_SITES]
+        # a link found inside HTML can carry trailing junk ("External_Careers&", "SPGI_Careers\\"): keep the name only
+        site_parts = [re.sub(r"[^A-Za-z0-9_.\-].*$", "", x) for x in parts if x.lower() not in _SKIP_WORKDAY_SITES]
+        site_parts = [x for x in site_parts if x]
         if site_parts and site_parts[0].lower() not in ("job", "details"):
             return SourceSpec(platform="workday", params={"host": host, "tenant": m.group(1), "site": site_parts[0]})
         return None
     if re.fullmatch(r"wd\d+\.myworkdaysite\.com", host) and len(parts) >= 3 and parts[0] == "recruiting":
         return SourceSpec(platform="workday", params={"host": host, "tenant": parts[1], "site": parts[2]})
+    if parts[:2] == ["api", "pcsx"] and (query.get("domain") or [""])[0]:  # an Eightfold careers site's own search
+        return SourceSpec(platform="eightfold", params={"host": host, "domain": query["domain"][0]})
+    if host.endswith(".eightfold.ai") and (query.get("domain") or [""])[0]:
+        return SourceSpec(platform="eightfold", params={"host": host, "domain": query["domain"][0]})
     if host in ("amazon.jobs", "www.amazon.jobs"):
         return SourceSpec(platform="amazon", params={})
     return None

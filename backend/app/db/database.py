@@ -116,11 +116,32 @@ def lock_public_api(bind_engine: Engine) -> None:
 
     The backend connects with the database password as the tables' owner, which is not limited by RLS, so the
     app itself works as before. Run on every start, so a table added later is never left open.
+
+    Changing a table needs an exclusive lock that waits for every open transaction on it, so a table that is
+    already locked down is left alone, and a table that is busy is skipped (it is tried again at the next start)
+    rather than keeping the app from starting.
     """
-    with bind_engine.begin() as conn:
-        for table in Base.metadata.sorted_tables:
-            conn.execute(text(f'ALTER TABLE "{table.name}" ENABLE ROW LEVEL SECURITY'))
-            conn.execute(text(f'REVOKE ALL ON TABLE "{table.name}" FROM anon, authenticated'))
+    import logging
+
+    from sqlalchemy.exc import OperationalError
+
+    names = [t.name for t in Base.metadata.sorted_tables]
+    with bind_engine.connect() as conn:
+        secured = set(conn.execute(text(
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = current_schema() AND c.relkind = 'r' AND c.relrowsecurity"
+        )).scalars())
+        conn.rollback()
+    for name in names:
+        if name in secured:
+            continue
+        try:
+            with bind_engine.begin() as conn:
+                conn.execute(text("SET LOCAL lock_timeout = '3s'"))
+                conn.execute(text(f'ALTER TABLE "{name}" ENABLE ROW LEVEL SECURITY'))
+                conn.execute(text(f'REVOKE ALL ON TABLE "{name}" FROM anon, authenticated'))
+        except OperationalError:
+            logging.getLogger(__name__).warning("Table %s is busy; its public-API lock is checked at the next start", name)
 
 
 def add_missing_columns(bind_engine: Engine) -> list[str]:

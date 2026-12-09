@@ -8,11 +8,13 @@ from typing import Any
 import httpx
 
 from app.jobs.connectors.ats import (
+    detail_eightfold,
     detail_smartrecruiters,
     detail_workday,
     fetch_amazon,
     fetch_google_careers,
     fetch_ashby,
+    fetch_eightfold,
     fetch_greenhouse,
     fetch_lever,
     fetch_smartrecruiters,
@@ -34,6 +36,7 @@ COMPANY_FETCHERS: dict[str, Fetcher] = {
     "workday": fetch_workday,
     "amazon": fetch_amazon,
     "googlecareers": fetch_google_careers,
+    "eightfold": fetch_eightfold,
     "page": fetch_page,
     "feed": fetch_feed,
     "notices": fetch_notices,
@@ -51,7 +54,7 @@ FEED_PLATFORMS = {"feed", "arbeitnow", "himalayas"}
 # Job sites (feeds, official notice boards, public job APIs) rather than single companies: searched by default.
 SITE_PLATFORMS = {"feed", "notices", "listing", *API_FETCHERS}
 # Platforms whose jobs come straight from the hiring organisation's own site (no need to look for the original).
-OFFICIAL_PLATFORMS = {"greenhouse", "lever", "ashby", "smartrecruiters", "workday", "amazon", "googlecareers", "page", "notices",
+OFFICIAL_PLATFORMS = {"greenhouse", "lever", "ashby", "smartrecruiters", "workday", "amazon", "eightfold", "googlecareers", "page", "notices",
                       "un", "usajobs"}
 
 PLATFORM_LABELS = {
@@ -62,6 +65,7 @@ PLATFORM_LABELS = {
     "workday": "Workday",
     "amazon": "Amazon Jobs",
     "googlecareers": "Google Careers",
+    "eightfold": "Eightfold",
     "page": "Careers page",
     "feed": "Job feed",
     "adzuna": "Adzuna",
@@ -77,6 +81,8 @@ def fetch_detail(client: httpx.Client, source: str, ref: str) -> dict[str, Any]:
         return {"description": detail_smartrecruiters(client, ref)}
     if source == "workday":
         return detail_workday(client, ref)
+    if source == "eightfold":
+        return detail_eightfold(client, ref)
     if source == "page":
         return {"description": detail_page(client, ref)}
     return {}

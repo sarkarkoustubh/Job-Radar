@@ -9,6 +9,7 @@ with the user's keywords and only the first pages are read.
 from __future__ import annotations
 
 import time
+from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import quote
 
@@ -336,3 +337,66 @@ def fetch_google_careers(client: httpx.Client, params: dict[str, str], query: Qu
     if not items:
         raise FetchError("Google's job feed had no jobs.")
     return FetchResult(items=items, complete=True, meta={"method": "feed"})
+
+
+# --------------------------------------------------------------------------- Eightfold (Microsoft and others)
+
+EIGHTFOLD_PAGE = 10
+EIGHTFOLD_MAX = 100  # most recent matches per search
+
+
+def _eightfold_base(params: dict[str, str]) -> str:
+    return f"https://{params['host']}/api/pcsx"
+
+
+def fetch_eightfold(client: httpx.Client, params: dict[str, str], query: Query) -> FetchResult:
+    """Jobs from a careers site built on Eightfold (its public ``/api/pcsx`` search, which its robots.txt allows)."""
+    base, domain = _eightfold_base(params), params["domain"]
+    if not robots_allowed(client, f"{base}/search"):
+        raise FetchError("This site asks automated tools not to read its job list.")
+    items: list[JobItem] = []
+    start, total = 0, None
+    while start < EIGHTFOLD_MAX:
+        url = (f"{base}/search?domain={quote(domain)}&query={quote(query.keywords.strip())}"
+               f"&location={quote(query.location.strip())}&start={start}&sort_by=timestamp")
+        try:
+            data = (get_json(client, url, headers={"Accept": "application/json"}) or {}).get("data") or {}
+        except FetchError:
+            if items:
+                break
+            raise
+        page = data.get("positions") or []
+        if total is None:
+            total = data.get("count") or 0
+        for j in page:
+            pid, title = j.get("id"), (j.get("name") or "").strip()
+            if not pid or not title:
+                continue
+            places = [x for x in (j.get("locations") or []) if isinstance(x, str)]
+            location = "; ".join(places[:4])
+            posted = j.get("postedTs")
+            items.append(JobItem(
+                source="eightfold",
+                external_id=f"{domain}:{pid}",
+                title=title,
+                company=params.get("name", ""),
+                location=location,
+                is_remote=True if str(j.get("workLocationOption") or "").lower() == "remote" else looks_remote(location),
+                department=j.get("department") or None,
+                url=f"https://{params['host']}{j.get('positionUrl') or '/careers/job/' + str(pid)}",
+                detail_ref=f"{params['host']}|{domain}|{pid}",
+                posted_at=(datetime.fromtimestamp(int(posted), tz=timezone.utc).date().isoformat()
+                           if isinstance(posted, (int, float)) and posted > 0 else None),
+            ))
+        start += len(page)
+        if not page or start >= (total or 0):
+            break
+        time.sleep(0.3)
+    return FetchResult(items=items, complete=False, meta={"total": total})
+
+
+def detail_eightfold(client: httpx.Client, ref: str) -> dict[str, Any]:
+    host, domain, pid = ref.split("|", 2)
+    url = f"https://{host}/api/pcsx/position_details?position_id={quote(pid)}&domain={quote(domain)}&hl=en"
+    info = (get_json(client, url, headers={"Accept": "application/json"}) or {}).get("data") or {}
+    return {"description": html_to_text(info.get("jobDescription")), "department": info.get("department") or None}

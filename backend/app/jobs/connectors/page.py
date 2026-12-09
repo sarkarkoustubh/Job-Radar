@@ -295,7 +295,18 @@ def fetch_page(client: httpx.Client, params: dict[str, str], query: Query) -> Fe
     if time.time() >= _browser_skip.get(final_url, 0):  # a page the browser found nothing on is not tried again for a day
         shown = render_page(final_url)
         if shown:
-            items, method, has_text = _read_html(shown[1], shown[0], company, rendered=True)
+            rendered_url, rendered_html, requested = shown
+            # the page often loads its jobs from a hiring platform: read that directly (the whole list, with descriptions)
+            from app.jobs.connectors import COMPANY_FETCHERS
+            from app.jobs.detect import find_embedded_source
+
+            spec = find_embedded_source("\n".join(requested) + "\n" + rendered_html)
+            if spec is not None and spec.platform != "page" and spec.platform in COMPANY_FETCHERS:
+                result = COMPANY_FETCHERS[spec.platform](client, {**spec.params, "name": company}, query)
+                if result.items:
+                    result.meta.update(method="browser-platform", detected=spec.model_dump())
+                    return result
+            items, method, has_text = _read_html(rendered_html, rendered_url, company, rendered=True)
             if items:
                 return FetchResult(items=items, complete=True, meta={"method": "browser-" + method})
             _browser_skip[final_url] = time.time() + 24 * 3600

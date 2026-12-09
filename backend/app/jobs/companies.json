@@ -1796,11 +1796,12 @@
  {
   "name": "Microsoft",
   "domain": "microsoft.com",
-  "platform": "page",
+  "platform": "eightfold",
   "params": {
-   "url": "https://careers.microsoft.com"
+   "host": "apply.careers.microsoft.com",
+   "domain": "microsoft.com"
   },
-  "careers_url": "https://careers.microsoft.com",
+  "careers_url": "https://apply.careers.microsoft.com/careers",
   "industry": "Big Tech",
   "hq": "Global"
  },
@@ -1994,9 +1995,11 @@
  {
   "name": "Sony",
   "domain": "sony.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.sony.com/en/SonyInfo/Careers/"
+   "host": "sonyglobal.wd1.myworkdayjobs.com",
+   "tenant": "sonyglobal",
+   "site": "Sony_Europe_Careers"
   },
   "careers_url": "https://www.sony.com/en/SonyInfo/Careers/",
   "industry": "Big Tech",
@@ -2104,9 +2107,11 @@
  {
   "name": "Mastercard",
   "domain": "mastercard.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.mastercard.com"
+   "host": "mastercard.wd1.myworkdayjobs.com",
+   "tenant": "mastercard",
+   "site": "CorporateCareers"
   },
   "careers_url": "https://careers.mastercard.com",
   "industry": "Big Tech",
@@ -2225,9 +2230,11 @@
  {
   "name": "Target",
   "domain": "target.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://corporate.target.com/careers"
+   "host": "target.wd5.myworkdayjobs.com",
+   "tenant": "target",
+   "site": "targetcareers"
   },
   "careers_url": "https://corporate.target.com/careers",
   "industry": "Big Tech",
@@ -2491,9 +2498,11 @@
  {
   "name": "BrowserStack",
   "domain": "browserstack.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.browserstack.com/careers"
+   "host": "browserstack.wd3.myworkdayjobs.com",
+   "tenant": "browserstack",
+   "site": "External"
   },
   "careers_url": "https://www.browserstack.com/careers",
   "industry": "Startup / Internet",
@@ -2788,9 +2797,11 @@
  {
   "name": "Sprinklr",
   "domain": "sprinklr.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.sprinklr.com/careers/"
+   "host": "sprinklr.wd1.myworkdayjobs.com",
+   "tenant": "sprinklr",
+   "site": "careers"
   },
   "careers_url": "https://www.sprinklr.com/careers/",
   "industry": "Startup / Internet",
@@ -3008,9 +3019,11 @@
  {
   "name": "Genpact",
   "domain": "genpact.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.genpact.com/careers"
+   "host": "genpact.wd108.myworkdayjobs.com",
+   "tenant": "genpact",
+   "site": "External_Careers"
   },
   "careers_url": "https://www.genpact.com/careers",
   "industry": "Consulting / Big 4",
@@ -3408,9 +3421,11 @@
  {
   "name": "Bank of America",
   "domain": "bankofamerica.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.bankofamerica.com"
+   "host": "ghr.wd1.myworkdayjobs.com",
+   "tenant": "ghr",
+   "site": "lateral-us"
   },
   "careers_url": "https://careers.bankofamerica.com",
   "industry": "Banking / Finance",
@@ -3474,9 +3489,11 @@
  {
   "name": "State Street",
   "domain": "statestreet.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.statestreet.com"
+   "host": "statestreet.wd1.myworkdayjobs.com",
+   "tenant": "statestreet",
+   "site": "Global"
   },
   "careers_url": "https://careers.statestreet.com",
   "industry": "Banking / Finance",
@@ -3518,9 +3535,11 @@
  {
   "name": "FIS",
   "domain": "fisglobal.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.fisglobal.com"
+   "host": "fis.wd5.myworkdayjobs.com",
+   "tenant": "fis",
+   "site": "SearchJobs"
   },
   "careers_url": "https://careers.fisglobal.com",
   "industry": "Banking / Finance",
@@ -3551,9 +3570,11 @@
  {
   "name": "S&P Global",
   "domain": "spglobal.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.spglobal.com"
+   "host": "spgi.wd5.myworkdayjobs.com",
+   "tenant": "spgi",
+   "site": "SPGI_Careers"
   },
   "careers_url": "https://careers.spglobal.com",
   "industry": "Banking / Finance",
@@ -3903,9 +3924,11 @@
  {
   "name": "Boeing",
   "domain": "boeing.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://jobs.boeing.com"
+   "host": "boeing.wd1.myworkdayjobs.com",
+   "tenant": "boeing",
+   "site": "EXTERNAL_CAREERS"
   },
   "careers_url": "https://jobs.boeing.com",
   "industry": "Conglomerate / Manufacturing",
@@ -3914,9 +3937,11 @@
  {
   "name": "Airbus",
   "domain": "airbus.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.airbus.com/en/careers"
+   "host": "ag.wd3.myworkdayjobs.com",
+   "tenant": "ag",
+   "site": "Airbus"
   },
   "careers_url": "https://www.airbus.com/en/careers",
   "industry": "Conglomerate / Manufacturing",
@@ -3925,9 +3950,11 @@
  {
   "name": "Hindustan Unilever",
   "domain": "hul.co.in",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.hul.co.in/careers/"
+   "host": "unilever.wd3.myworkdayjobs.com",
+   "tenant": "unilever",
+   "site": "Unilever_Experienced_Professionals"
   },
   "careers_url": "https://www.hul.co.in/careers/",
   "industry": "FMCG / Retail",
@@ -4292,9 +4319,11 @@
  {
   "name": "Abbott",
   "domain": "jobs.abbott",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.jobs.abbott"
+   "host": "abbott.wd5.myworkdayjobs.com",
+   "tenant": "abbott",
+   "site": "abbottcareers"
   },
   "careers_url": "https://www.jobs.abbott",
   "industry": "Pharma / Healthcare",
@@ -4512,9 +4541,11 @@
  {
   "name": "BP",
   "domain": "bp.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.bp.com/en/global/corporate/careers.html"
+   "host": "bpinternational.wd3.myworkdayjobs.com",
+   "tenant": "bpinternational",
+   "site": "bpCareers"
   },
   "careers_url": "https://www.bp.com/en/global/corporate/careers.html",
   "industry": "Energy / Oil & Gas",
@@ -5174,9 +5205,11 @@
  {
   "name": "Unisys",
   "domain": "unisys.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.unisys.com/careers/"
+   "host": "unisys.wd5.myworkdayjobs.com",
+   "tenant": "unisys",
+   "site": "External"
   },
   "careers_url": "https://www.unisys.com/careers/",
   "industry": "IT Services",
@@ -5297,9 +5330,11 @@
  {
   "name": "Palo Alto Networks",
   "domain": "paloaltonetworks.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://jobs.paloaltonetworks.com"
+   "host": "paloaltonetworks.wd5.myworkdayjobs.com",
+   "tenant": "paloaltonetworks",
+   "site": "panwexternalcareers"
   },
   "careers_url": "https://jobs.paloaltonetworks.com",
   "industry": "Software / SaaS",
@@ -5308,9 +5343,11 @@
  {
   "name": "CrowdStrike",
   "domain": "crowdstrike.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.crowdstrike.com/careers/"
+   "host": "crowdstrike.wd5.myworkdayjobs.com",
+   "tenant": "crowdstrike",
+   "site": "crowdstrikecareers"
   },
   "careers_url": "https://www.crowdstrike.com/careers/",
   "industry": "Software / SaaS",
@@ -5374,9 +5411,9 @@
  {
   "name": "Grammarly",
   "domain": "grammarly.com",
-  "platform": "page",
+  "platform": "greenhouse",
   "params": {
-   "url": "https://www.grammarly.com/jobs"
+   "board": "grammarly"
   },
   "careers_url": "https://www.grammarly.com/jobs",
   "industry": "Software / SaaS",
@@ -5464,9 +5501,11 @@
  {
   "name": "Red Hat",
   "domain": "redhat.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.redhat.com/en/jobs"
+   "host": "redhat.wd5.myworkdayjobs.com",
+   "tenant": "redhat",
+   "site": "jobs"
   },
   "careers_url": "https://www.redhat.com/en/jobs",
   "industry": "Software / SaaS",
@@ -5541,11 +5580,11 @@
  {
   "name": "Rockstar Games",
   "domain": "rockstargames.com",
-  "platform": "page",
+  "platform": "greenhouse",
   "params": {
-   "url": "https://www.rockstargames.com/careers"
+   "board": "rockstargames"
   },
-  "careers_url": "https://www.rockstargames.com/careers",
+  "careers_url": "https://job-boards.greenhouse.io/rockstargames",
   "industry": "Software / SaaS",
   "hq": "Global"
  },
@@ -5783,9 +5822,11 @@
  {
   "name": "Analog Devices",
   "domain": "analog.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.analog.com/en/about-adi/careers.html"
+   "host": "analogdevices.wd1.myworkdayjobs.com",
+   "tenant": "analogdevices",
+   "site": "External"
   },
   "careers_url": "https://www.analog.com/en/about-adi/careers.html",
   "industry": "Big Tech / Internet",
@@ -5838,9 +5879,11 @@
  {
   "name": "Marvell",
   "domain": "marvell.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.marvell.com/company/careers.html"
+   "host": "marvell.wd1.myworkdayjobs.com",
+   "tenant": "marvell",
+   "site": "MarvellCareers"
   },
   "careers_url": "https://www.marvell.com/company/careers.html",
   "industry": "Big Tech / Internet",
@@ -7318,9 +7361,11 @@
  {
   "name": "MUFG",
   "domain": "mufg.jp",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.mufg.jp/english/careers/"
+   "host": "mufgub.wd3.myworkdayjobs.com",
+   "tenant": "mufgub",
+   "site": "MUFG-Careers"
   },
   "careers_url": "https://www.mufg.jp/english/careers/",
   "industry": "Banking / Finance",
@@ -7329,9 +7374,11 @@
  {
   "name": "DBS Bank",
   "domain": "dbs.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.dbs.com/careers"
+   "host": "dbs.wd3.myworkdayjobs.com",
+   "tenant": "dbs",
+   "site": "DBS_Careers"
   },
   "careers_url": "https://www.dbs.com/careers",
   "industry": "Banking / Finance",
@@ -7879,9 +7926,11 @@
  {
   "name": "Rockwell Automation",
   "domain": "rockwellautomation.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.rockwellautomation.com/en-us/company/careers.html"
+   "host": "rockwellautomation.wd1.myworkdayjobs.com",
+   "tenant": "rockwellautomation",
+   "site": "External_Rockwell_Automation"
   },
   "careers_url": "https://www.rockwellautomation.com/en-us/company/careers.html",
   "industry": "Conglomerate / Manufacturing",
@@ -8552,9 +8601,11 @@
  {
   "name": "Siemens Healthineers",
   "domain": "siemens-healthineers.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.siemens-healthineers.com/careers"
+   "host": "onehealthineers.wd3.myworkdayjobs.com",
+   "tenant": "onehealthineers",
+   "site": "SHSJB"
   },
   "careers_url": "https://www.siemens-healthineers.com/careers",
   "industry": "Pharma / Healthcare",
@@ -9324,9 +9375,11 @@
  {
   "name": "JLL",
   "domain": "jll.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.us.jll.com/en/careers"
+   "host": "jll.wd1.myworkdayjobs.com",
+   "tenant": "jll",
+   "site": "jllcareers"
   },
   "careers_url": "https://www.us.jll.com/en/careers",
   "industry": "Real Estate / Infra",
@@ -11900,9 +11953,11 @@
  {
   "name": "Valeo",
   "domain": "valeo.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.valeo.com/en/careers/"
+   "host": "valeo.wd3.myworkdayjobs.com",
+   "tenant": "valeo",
+   "site": "en-EN"
   },
   "careers_url": "https://www.valeo.com/en/careers/",
   "industry": "IT Services",
@@ -11990,9 +12045,11 @@
  {
   "name": "Wolters Kluwer",
   "domain": "wolterskluwer.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.wolterskluwer.com"
+   "host": "wk.wd3.myworkdayjobs.com",
+   "tenant": "wk",
+   "site": "External"
   },
   "careers_url": "https://careers.wolterskluwer.com",
   "industry": "GCC / MNC in India",
@@ -12045,9 +12102,11 @@
  {
   "name": "LSEG (London Stock Exchange Group)",
   "domain": "lseg.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.lseg.com/en/careers"
+   "host": "lseg.wd3.myworkdayjobs.com",
+   "tenant": "lseg",
+   "site": "Careers"
   },
   "careers_url": "https://www.lseg.com/en/careers",
   "industry": "GCC / MNC in India",
@@ -12144,9 +12203,11 @@
  {
   "name": "Finastra",
   "domain": "finastra.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.finastra.com/careers"
+   "host": "finastra.wd3.myworkdayjobs.com",
+   "tenant": "finastra",
+   "site": "FINC"
   },
   "careers_url": "https://www.finastra.com/careers",
   "industry": "GCC / MNC in India",
@@ -12155,9 +12216,11 @@
  {
   "name": "Temenos",
   "domain": "temenos.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.temenos.com/careers/"
+   "host": "temenos.wd103.myworkdayjobs.com",
+   "tenant": "temenos",
+   "site": "Temenoscareers"
   },
   "careers_url": "https://www.temenos.com/careers/",
   "industry": "GCC / MNC in India",
@@ -12177,9 +12240,11 @@
  {
   "name": "Sabre",
   "domain": "sabre.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.sabre.com/careers/"
+   "host": "sabre.wd1.myworkdayjobs.com",
+   "tenant": "sabre",
+   "site": "SabreJobs"
   },
   "careers_url": "https://www.sabre.com/careers/",
   "industry": "GCC / MNC in India",
@@ -12242,9 +12307,11 @@
  {
   "name": "PTC",
   "domain": "ptc.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.ptc.com/en/about/careers"
+   "host": "ptc.wd1.myworkdayjobs.com",
+   "tenant": "ptc",
+   "site": "PTC"
   },
   "careers_url": "https://www.ptc.com/en/about/careers",
   "industry": "GCC / MNC in India",
@@ -12319,9 +12386,11 @@
  {
   "name": "Agilent",
   "domain": "agilent.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.agilent.com"
+   "host": "agilent.wd5.myworkdayjobs.com",
+   "tenant": "agilent",
+   "site": "Agilent_Student_Careers"
   },
   "careers_url": "https://careers.agilent.com",
   "industry": "GCC / MNC in India",
@@ -12330,9 +12399,11 @@
  {
   "name": "KLA",
   "domain": "kla.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.kla.com/careers"
+   "host": "kla.wd1.myworkdayjobs.com",
+   "tenant": "kla",
+   "site": "Search"
   },
   "careers_url": "https://www.kla.com/careers",
   "industry": "GCC / MNC in India",
@@ -12418,9 +12489,11 @@
  {
   "name": "F5",
   "domain": "f5.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.f5.com/company/careers"
+   "host": "ffive.wd5.myworkdayjobs.com",
+   "tenant": "ffive",
+   "site": "f5jobs"
   },
   "careers_url": "https://www.f5.com/company/careers",
   "industry": "GCC / MNC in India",
@@ -12473,9 +12546,11 @@
  {
   "name": "Qualys",
   "domain": "qualys.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.qualys.com/careers/"
+   "host": "qualys.wd5.myworkdayjobs.com",
+   "tenant": "qualys",
+   "site": "Careers"
   },
   "careers_url": "https://www.qualys.com/careers/",
   "industry": "GCC / MNC in India",
@@ -14785,9 +14860,11 @@
  {
   "name": "Huron Consulting",
   "domain": "huronconsultinggroup.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.huronconsultinggroup.com/careers"
+   "host": "huron.wd1.myworkdayjobs.com",
+   "tenant": "huron",
+   "site": "huroncareers"
   },
   "careers_url": "https://www.huronconsultinggroup.com/careers",
   "industry": "Consulting / Services",
@@ -14807,9 +14884,11 @@
  {
   "name": "Booz Allen Hamilton",
   "domain": "boozallen.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.boozallen.com"
+   "host": "bah.wd1.myworkdayjobs.com",
+   "tenant": "bah",
+   "site": "BAH_Jobs"
   },
   "careers_url": "https://careers.boozallen.com",
   "industry": "Consulting / Services",
@@ -15610,9 +15689,11 @@
  {
   "name": "Apollo Global",
   "domain": "apollo.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.apollo.com/careers"
+   "host": "athene.wd5.myworkdayjobs.com",
+   "tenant": "athene",
+   "site": "Apollo_Careers"
   },
   "careers_url": "https://www.apollo.com/careers",
   "industry": "Banking / Finance",
@@ -15621,9 +15702,11 @@
  {
   "name": "Bain Capital",
   "domain": "baincapital.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.baincapital.com/careers"
+   "host": "baincapital.wd1.myworkdayjobs.com",
+   "tenant": "baincapital",
+   "site": "External_Public"
   },
   "careers_url": "https://www.baincapital.com/careers",
   "industry": "Banking / Finance",
@@ -15665,9 +15748,11 @@
  {
   "name": "Invesco",
   "domain": "invesco.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.invesco.com"
+   "host": "invesco.wd1.myworkdayjobs.com",
+   "tenant": "invesco",
+   "site": "IVZ"
   },
   "careers_url": "https://careers.invesco.com",
   "industry": "Banking / Finance",
@@ -15698,9 +15783,11 @@
  {
   "name": "AllianceBernstein",
   "domain": "alliancebernstein.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.alliancebernstein.com/corporate/en/careers.html"
+   "host": "abglobal.wd1.myworkdayjobs.com",
+   "tenant": "abglobal",
+   "site": "alliancebernsteincareers"
   },
   "careers_url": "https://www.alliancebernstein.com/corporate/en/careers.html",
   "industry": "Banking / Finance",
@@ -15731,9 +15818,11 @@
  {
   "name": "Commonwealth Bank",
   "domain": "commbank.com.au",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.commbank.com.au/about-us/careers.html"
+   "host": "cba.wd3.myworkdayjobs.com",
+   "tenant": "cba",
+   "site": "CommBank_Careers"
   },
   "careers_url": "https://www.commbank.com.au/about-us/careers.html",
   "industry": "Banking / Finance",
@@ -15753,9 +15842,11 @@
  {
   "name": "Lloyds Banking Group",
   "domain": "lloydsbankinggroup.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.lloydsbankinggroup.com/careers.html"
+   "host": "lbg.wd3.myworkdayjobs.com",
+   "tenant": "lbg",
+   "site": "LBG_Careers"
   },
   "careers_url": "https://www.lloydsbankinggroup.com/careers.html",
   "industry": "Banking / Finance",
@@ -15775,9 +15866,11 @@
  {
   "name": "Santander",
   "domain": "santander.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.santander.com/en/careers"
+   "host": "santander.wd3.myworkdayjobs.com",
+   "tenant": "santander",
+   "site": "SantanderCareers"
   },
   "careers_url": "https://www.santander.com/en/careers",
   "industry": "Banking / Finance",
@@ -15786,9 +15879,11 @@
  {
   "name": "BBVA",
   "domain": "bbva.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.bbva.com"
+   "host": "bbva.wd3.myworkdayjobs.com",
+   "tenant": "bbva",
+   "site": "es"
   },
   "careers_url": "https://careers.bbva.com",
   "industry": "Banking / Finance",
@@ -15918,9 +16013,11 @@
  {
   "name": "Manulife",
   "domain": "manulife.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.manulife.com"
+   "host": "manulife.wd3.myworkdayjobs.com",
+   "tenant": "manulife",
+   "site": "MFCJH_Jobs"
   },
   "careers_url": "https://careers.manulife.com",
   "industry": "Banking / Finance",
@@ -15975,9 +16072,11 @@
  {
   "name": "Ally Financial",
   "domain": "ally.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.ally.com/about/careers/"
+   "host": "ally.wd1.myworkdayjobs.com",
+   "tenant": "ally",
+   "site": "Ally"
   },
   "careers_url": "https://www.ally.com/about/careers/",
   "industry": "Banking / Finance",
@@ -16021,9 +16120,11 @@
  {
   "name": "TD Bank",
   "domain": "td.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://jobs.td.com"
+   "host": "td.wd3.myworkdayjobs.com",
+   "tenant": "td",
+   "site": "TD_Bank_Careers"
   },
   "careers_url": "https://jobs.td.com",
   "industry": "Banking / Finance",
@@ -16065,9 +16166,11 @@
  {
   "name": "CIBC",
   "domain": "cibc.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.cibc.com/en/about-cibc/careers.html"
+   "host": "cibc.wd3.myworkdayjobs.com",
+   "tenant": "cibc",
+   "site": "search"
   },
   "careers_url": "https://www.cibc.com/en/about-cibc/careers.html",
   "industry": "Banking / Finance",
@@ -16386,9 +16489,11 @@
  {
   "name": "Sandvik",
   "domain": "home.sandvik",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.home.sandvik/en/careers/"
+   "host": "sandvik.wd3.myworkdayjobs.com",
+   "tenant": "sandvik",
+   "site": "sandvik-jobs"
   },
   "careers_url": "https://www.home.sandvik/en/careers/",
   "industry": "Conglomerate / Manufacturing",
@@ -16720,9 +16825,11 @@
  {
   "name": "Jabil",
   "domain": "jabil.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.jabil.com"
+   "host": "jabil.wd5.myworkdayjobs.com",
+   "tenant": "jabil",
+   "site": "Jabil_Careers"
   },
   "careers_url": "https://careers.jabil.com",
   "industry": "Conglomerate / Manufacturing",
@@ -17226,9 +17333,11 @@
  {
   "name": "General Mills",
   "domain": "generalmills.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.generalmills.com"
+   "host": "genmills.wd1.myworkdayjobs.com",
+   "tenant": "genmills",
+   "site": "GMI_External_Careers"
   },
   "careers_url": "https://careers.generalmills.com",
   "industry": "FMCG / Retail",
@@ -17690,9 +17799,11 @@
  {
   "name": "Uniqlo (Fast Retailing)",
   "domain": "fastretailing.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.fastretailing.com/employment/en/"
+   "host": "fastretailing.wd3.myworkdayjobs.com",
+   "tenant": "fastretailing",
+   "site": "headquarters_eu_Uniqlo"
   },
   "careers_url": "https://www.fastretailing.com/employment/en/",
   "industry": "FMCG / Retail",
@@ -17778,9 +17889,11 @@
  {
   "name": "Home Depot",
   "domain": "homedepot.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.homedepot.com"
+   "host": "homedepot.wd5.myworkdayjobs.com",
+   "tenant": "homedepot",
+   "site": "CareerDepot"
   },
   "careers_url": "https://careers.homedepot.com",
   "industry": "FMCG / Retail",
@@ -18130,9 +18243,11 @@
  {
   "name": "Stryker",
   "domain": "stryker.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.stryker.com"
+   "host": "stryker.wd1.myworkdayjobs.com",
+   "tenant": "stryker",
+   "site": "StrykerCareers"
   },
   "careers_url": "https://careers.stryker.com",
   "industry": "Pharma / Healthcare",
@@ -18141,9 +18256,11 @@
  {
   "name": "Becton Dickinson (BD)",
   "domain": "bd.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://jobs.bd.com"
+   "host": "bdx.wd1.myworkdayjobs.com",
+   "tenant": "bdx",
+   "site": "EXTERNAL_CAREER_SITE_USA"
   },
   "careers_url": "https://jobs.bd.com",
   "industry": "Pharma / Healthcare",
@@ -18152,9 +18269,11 @@
  {
   "name": "Baxter",
   "domain": "baxter.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://jobs.baxter.com"
+   "host": "baxter.wd1.myworkdayjobs.com",
+   "tenant": "baxter",
+   "site": "baxter"
   },
   "careers_url": "https://jobs.baxter.com",
   "industry": "Pharma / Healthcare",
@@ -18174,9 +18293,11 @@
  {
   "name": "Smith+Nephew",
   "domain": "smith-nephew.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.smith-nephew.com/en/careers"
+   "host": "smithnephew.wd5.myworkdayjobs.com",
+   "tenant": "smithnephew",
+   "site": "External"
   },
   "careers_url": "https://www.smith-nephew.com/en/careers",
   "industry": "Pharma / Healthcare",
@@ -18196,9 +18317,11 @@
  {
   "name": "Illumina",
   "domain": "illumina.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.illumina.com/company/careers.html"
+   "host": "illumina.wd1.myworkdayjobs.com",
+   "tenant": "illumina",
+   "site": "illumina-careers"
   },
   "careers_url": "https://www.illumina.com/company/careers.html",
   "industry": "Pharma / Healthcare",
@@ -18220,9 +18343,11 @@
  {
   "name": "Gilead",
   "domain": "gilead.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.gilead.com/careers"
+   "host": "gilead.wd1.myworkdayjobs.com",
+   "tenant": "gilead",
+   "site": "gileadcareers"
   },
   "careers_url": "https://www.gilead.com/careers",
   "industry": "Pharma / Healthcare",
@@ -18231,9 +18356,11 @@
  {
   "name": "Bristol Myers Squibb",
   "domain": "bms.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.bms.com"
+   "host": "bristolmyerssquibb.wd5.myworkdayjobs.com",
+   "tenant": "bristolmyerssquibb",
+   "site": "BMS"
   },
   "careers_url": "https://careers.bms.com",
   "industry": "Pharma / Healthcare",
@@ -18352,9 +18479,11 @@
  {
   "name": "Elevance Health",
   "domain": "elevancehealth.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://careers.elevancehealth.com"
+   "host": "elevancehealth.wd1.myworkdayjobs.com",
+   "tenant": "elevancehealth",
+   "site": "ANT"
   },
   "careers_url": "https://careers.elevancehealth.com",
   "industry": "Pharma / Healthcare",
@@ -18363,9 +18492,11 @@
  {
   "name": "Cigna",
   "domain": "thecignagroup.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://jobs.thecignagroup.com"
+   "host": "cigna.wd5.myworkdayjobs.com",
+   "tenant": "cigna",
+   "site": "cignacareers"
   },
   "careers_url": "https://jobs.thecignagroup.com",
   "industry": "Pharma / Healthcare",
@@ -18418,9 +18549,11 @@
  {
   "name": "Cleveland Clinic",
   "domain": "clevelandclinic.org",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://jobs.clevelandclinic.org"
+   "host": "ccf.wd1.myworkdayjobs.com",
+   "tenant": "ccf",
+   "site": "ClevelandClinicCareers"
   },
   "careers_url": "https://jobs.clevelandclinic.org",
   "industry": "Pharma / Healthcare",
@@ -18695,9 +18828,11 @@
  {
   "name": "Warner Music Group",
   "domain": "wmg.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.wmg.com/careers"
+   "host": "wmg.wd1.myworkdayjobs.com",
+   "tenant": "wmg",
+   "site": "WMGUS"
   },
   "careers_url": "https://www.wmg.com/careers",
   "industry": "Telecom / Media",
@@ -18970,9 +19105,11 @@
  {
   "name": "Equinor",
   "domain": "equinor.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.equinor.com/careers"
+   "host": "equinor.wd3.myworkdayjobs.com",
+   "tenant": "equinor",
+   "site": "EQNR"
   },
   "careers_url": "https://www.equinor.com/careers",
   "industry": "Energy / Oil & Gas",
@@ -19069,9 +19206,11 @@
  {
   "name": "Iberdrola",
   "domain": "iberdrola.com",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.iberdrola.com/careers"
+   "host": "iberdrola.wd3.myworkdayjobs.com",
+   "tenant": "iberdrola",
+   "site": "es"
   },
   "careers_url": "https://www.iberdrola.com/careers",
   "industry": "Energy / Oil & Gas",
@@ -20303,9 +20442,11 @@
  {
   "name": "Room to Read",
   "domain": "roomtoread.org",
-  "platform": "page",
+  "platform": "workday",
   "params": {
-   "url": "https://www.roomtoread.org/careers/"
+   "host": "osv-rtr.wd5.myworkdayjobs.com",
+   "tenant": "osv-rtr",
+   "site": "RoomToRead"
   },
   "careers_url": "https://www.roomtoread.org/careers/",
   "industry": "Education / NGO",

@@ -186,6 +186,8 @@ PDF or document), or that share the organisation and title core. It keeps the mo
 - Eligibility is read from free text by rules (and optionally AI); an unusual advertisement can be misread.
   Every check shows the advertisement's words, and the UI asks the user to read the advertisement before
   applying.
+- **Eightfold careers sites** (Microsoft; `connectors/ats.py`, platform `eightfold`, params `host` and `domain`) are read through their public `/api/pcsx` search, which their robots.txt allows. The 100 most recent matches of the user's keywords per search; the full description is fetched when a job is opened. `detect.py` recognises `*.eightfold.ai/careers?domain=...` links.
+- **robots.txt** is evaluated by our own standard (RFC 9309) parser in `http.py`: longest matching rule wins, Allow wins a tie. Python's `RobotFileParser` takes the first match and mangles `Disallow: /?`, which wrongly blocked google.com and microsoft.com.
 - **Google Careers** is read from its public jobs feed (`connectors/ats.py`, platform `googlecareers`: about 3,000 jobs in one file, 3 s). Its pages cannot be scraped, but the feed is allowed. Python's robots parser misreads Google's `Disallow: /?` rule as blocking everything, so `robots_allowed` drops such rules.
 - **robots.txt is respected** for pages read directly. Some sites (Zomato) disallow
   automated reading, so they cannot be added as careers pages.
