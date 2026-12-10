@@ -395,6 +395,71 @@ def fetch_eightfold(client: httpx.Client, params: dict[str, str], query: Query) 
     return FetchResult(items=items, complete=False, meta={"total": total})
 
 
+ORACLE_PAGE = 25
+ORACLE_MAX = 100  # most recent matches per search
+
+
+def fetch_oracle(client: httpx.Client, params: dict[str, str], query: Query) -> FetchResult:
+    """Jobs from an Oracle Recruiting Cloud careers site ("Candidate Experience"), through the public job
+    search its own pages use (no sign-in)."""
+    host, site = params["host"], params.get("site") or "CX_1"
+    base = f"https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
+    if not robots_allowed(client, base):
+        raise FetchError("This site asks automated tools not to read its job list.")
+    keyword = query.keywords.strip().replace('"', " ")
+    items: list[JobItem] = []
+    offset, total = 0, None
+    while offset < ORACLE_MAX:
+        finder = f"findReqs;siteNumber={site},limit={ORACLE_PAGE},offset={offset},sortBy=POSTING_DATES_DESC"
+        if keyword:
+            finder += f',keyword="{keyword}"'
+        url = f"{base}?onlyData=true&expand=requisitionList.secondaryLocations&finder={quote(finder, safe='=;,')}"
+        try:
+            data = get_json(client, url, headers={"Accept": "application/json"}) or {}
+        except FetchError:
+            if items:
+                break
+            raise
+        block = (data.get("items") or [{}])[0]
+        if total is None:
+            total = block.get("TotalJobsCount") or 0
+        page = block.get("requisitionList") or []
+        for j in page:
+            jid, title = j.get("Id"), (j.get("Title") or "").strip()
+            if not jid or not title:
+                continue
+            places = [j.get("PrimaryLocation") or ""] + [x.get("Name") or "" for x in (j.get("secondaryLocations") or []) if isinstance(x, dict)]
+            location = "; ".join(dict.fromkeys(p for p in places if p))[:300]
+            items.append(JobItem(
+                source="oracle",
+                external_id=f"{host}:{jid}",
+                title=title,
+                company=params.get("name", ""),
+                location=location,
+                is_remote=True if str(j.get("WorkplaceType") or "").lower().startswith("remote") else looks_remote(location),
+                department=j.get("JobFamily") or j.get("Organization") or None,
+                employment_type=j.get("JobSchedule") or None,
+                url=f"https://{host}/hcmUI/CandidateExperience/en/sites/{site}/job/{jid}",
+                detail_ref=f"{host}|{site}|{jid}",
+                posted_at=to_date(j.get("PostedDate")),
+                description=clean_text(j.get("ShortDescriptionStr") or "") or None,
+            ))
+        offset += len(page)
+        if not page or offset >= (total or 0):
+            break
+        time.sleep(0.3)
+    return FetchResult(items=items, complete=False, meta={"total": total})
+
+
+def detail_oracle(client: httpx.Client, ref: str) -> dict[str, Any]:
+    host, site, jid = ref.split("|", 2)
+    finder = quote(f'ById;Id="{jid}",siteNumber={site}', safe="=;,")
+    url = f"https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder={finder}"
+    info = ((get_json(client, url, headers={"Accept": "application/json"}) or {}).get("items") or [{}])[0]
+    parts = [info.get(k) or "" for k in ("ExternalDescriptionStr", "ExternalResponsibilitiesStr", "ExternalQualificationsStr")]
+    return {"description": html_to_text("\n".join(p for p in parts if p)) or None}
+
+
 def detail_eightfold(client: httpx.Client, ref: str) -> dict[str, Any]:
     host, domain, pid = ref.split("|", 2)
     url = f"https://{host}/api/pcsx/position_details?position_id={quote(pid)}&domain={quote(domain)}&hl=en"

@@ -285,3 +285,96 @@ def test_eightfold_search_and_detail() -> None:
         assert job.title == "Software Engineer 2" and job.company == "Example" and job.location == "India, Telangana, Hyderabad"
         assert job.url == "https://jobs.example.com/careers/job/77" and job.posted_at == "2026-12-09"
         assert fetch_detail(client, "eightfold", job.detail_ref or "")["description"] == "Build things"
+
+
+# --------------------------------------------------------------------------- careers sites: list links, sitemaps, Oracle
+
+
+def test_find_list_links_prefers_the_whole_job_list() -> None:
+    from app.jobs.connectors.page import find_list_links
+
+    links = [("About us", "/about"), ("Engineering jobs", "/jobs?categories=Engineering"), ("Search jobs", "/job-search"),
+             ("Senior Engineer", "/job/senior-engineer/12345"), ("Our jobs on LinkedIn", "https://www.linkedin.com/company/x/jobs")]
+    assert find_list_links(links, "https://careers.example.com/")[0] == "https://careers.example.com/job-search"
+    assert all("linkedin" not in u and "/job/" not in u for u in find_list_links(links, "https://careers.example.com/"))
+
+
+def test_job_links_use_the_title_not_the_whole_card() -> None:
+    from app.jobs.connectors.page import _read_html
+
+    cards = "".join(f'<a href="/careers/jobs/{i}12"><h3>Engineer {i}</h3><p>Bangalore</p><p>2-4 years</p></a>' for i in "ABC")
+    items, method, _ = _read_html(f"<html><body>{cards}<a href='/careers/jobs/9'>Apply Now</a></body></html>",
+                                  "https://x.example.com/careers", "X", rendered=True)
+    assert method == "links" and [i.title for i in items] == ["Engineer A", "Engineer B", "Engineer C"]
+
+
+def test_sitemap_reads_newest_matching_job_pages() -> None:
+    from app.jobs.connectors.sitemap import _cache, fetch_sitemap, find_job_sitemap
+
+    _cache.clear()
+    urls = "".join(f"<url><loc>https://careers.example.com/job/Pune-{t}-IND/{n}/</loc><lastmod>2026-12-0{n}</lastmod></url>"
+                   for n, t in [(1, "Java-Developer"), (2, "Data-Analyst"), (3, "Java-Lead"), (4, "Designer"), (5, "Java-Architect")])
+    sitemap = f'<?xml version="1.0"?><urlset>{urls}<url><loc>https://careers.example.com/about</loc></url></urlset>'
+    def page(title: str) -> httpx.Response:
+        return httpx.Response(200, text=f'<html><head><meta property="og:title" content="{title}"/></head><body>'
+                                        f'<span>City: </span><span>Pune</span><span itemprop="description">Build things.</span></body></html>',
+                              headers={"content-type": "text/html"})
+    routes = {"careers.example.com/sitemap.xml": httpx.Response(200, text=sitemap)}
+    for n, t in [(1, "Java Developer"), (3, "Java Lead"), (5, "Java Architect")]:
+        routes[f"careers.example.com/job/Pune-{t.replace(' ', '-')}-IND/{n}/"] = page(t)
+    with _client(routes) as client:
+        assert find_job_sitemap(client, "https://careers.example.com/") == "https://careers.example.com/sitemap.xml"
+        result = fetch_sitemap(client, {"url": "https://careers.example.com/sitemap.xml", "name": "Example"}, Query(keywords="java"))
+    assert [i.title for i in result.items] == ["Java Architect", "Java Lead", "Java Developer"]
+    assert result.items[0].location == "Pune" and result.items[0].posted_at == "2026-12-05"
+
+
+def test_oracle_detection_and_search() -> None:
+    from app.jobs.connectors.ats import fetch_oracle
+    from app.jobs.detect import detect_source, find_embedded_source
+
+    spec = detect_source("https://abc.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?mode=location")
+    assert spec is not None and spec.platform == "oracle" and spec.params == {"host": "abc.fa.ocs.oraclecloud.com", "site": "CX_1"}
+    found = find_embedded_source("fetch('https://abc.fa.ocs.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
+                                 "?finder=findReqs%3BsiteNumber%3DCX_7%2Climit%3D25')")
+    assert found is not None and found.params["site"] == "CX_7"
+    body = {"items": [{"TotalJobsCount": 1, "requisitionList": [
+        {"Id": "42", "Title": "Data Engineer", "PrimaryLocation": "Pune, India", "PostedDate": "2026-12-08", "secondaryLocations": []}]}]}
+    routes = {"abc.fa.ocs.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions": httpx.Response(200, json=body)}
+    with _client(routes) as client:
+        result = fetch_oracle(client, {"host": "abc.fa.ocs.oraclecloud.com", "site": "CX_1", "name": "ABC"}, Query(keywords="data"))
+    job = result.items[0]
+    assert (job.title, job.location, job.posted_at) == ("Data Engineer", "Pune, India", "2026-12-08")
+    assert job.url.endswith("/sites/CX_1/job/42")
+
+
+def test_link_only_and_removed_directory_entries(isolated_env, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """A careers site that cannot be read is offered as a link (never read, never an error); a built-in row the
+    directory no longer lists is hidden from the list, not deleted."""
+    import json
+
+    from sqlalchemy import select
+
+    from app.db.models import Company
+    from app.jobs import service
+
+    rows = [{"name": "Readable Co", "domain": "readable.example", "platform": "page", "params": {"url": "https://readable.example/jobs"},
+             "careers_url": "https://readable.example/jobs"},
+            {"name": "Walled Co", "domain": "walled.example", "platform": "page", "params": {"url": "https://walled.example/careers"},
+             "careers_url": "https://walled.example/careers", "link_only": "This site blocks automated tools."}]
+    path = tmp_path / "companies.json"
+    path.write_text(json.dumps(rows), encoding="utf-8")
+    monkeypatch.setattr(service, "DIRECTORY_PATH", path)
+    with isolated_env["SessionLocal"]() as db:
+        service.seed_directory(db)
+        db.add(Company(name="Removed Dup", source_key="page:url=https://dup.example", platform="page",
+                       params_json="{}", is_builtin=True))
+        db.commit()
+        assert [c.name for c in service.search_directory(db, "", 50)] == ["Readable Co", "Walled Co"]
+        walled = db.scalars(select(Company).where(Company.name == "Walled Co")).one()
+        assert service.serialize_company(walled)["linkOnly"] == "This site blocks automated tools."
+        monkeypatch.setattr(service, "needs_refresh", lambda *a, **k: False)
+        statuses = service.refresh_sources(db, [walled], [], service.Query())
+    assert statuses == [{"name": "Walled Co", "companyId": walled.id, "ok": True, "linkOnly": True,
+                         "message": "This site blocks automated tools.", "careersUrl": "https://walled.example/careers",
+                         "jobCount": 0, "newJobs": 0, "refreshed": False}]

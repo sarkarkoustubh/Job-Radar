@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { SlidersHorizontal, X } from 'lucide-react'
+import { Search, SlidersHorizontal, X } from 'lucide-react'
 import type { JobFacets, SortOrder } from '../../types/api'
 
 export interface JobFilters {
@@ -264,7 +264,7 @@ export function QuickFilters({
 
 // --------------------------------------------------------------------------- the time-range slider
 
-export function DaysSlider({ value, onChange }: { value: number; onChange: (days: number) => void }) {
+export function DaysSlider({ value, onChange, compact = false }: { value: number; onChange: (days: number) => void; compact?: boolean }) {
   const from = new Date(Date.now() - value * 86400000).toLocaleDateString(undefined, {
     day: 'numeric',
     month: 'short',
@@ -273,7 +273,7 @@ export function DaysSlider({ value, onChange }: { value: number; onChange: (days
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-2xl font-semibold tabular-nums text-slate-900">
+        <span className={`${compact ? 'text-lg' : 'text-2xl'} font-semibold tabular-nums text-slate-900`}>
           {value} <span className="text-sm font-normal text-slate-500">{value === 1 ? 'day' : 'days'}</span>
         </span>
         <span className="text-xs text-slate-500">
@@ -289,7 +289,7 @@ export function DaysSlider({ value, onChange }: { value: number; onChange: (days
         className="mt-2 w-full accent-indigo-600"
         aria-label="Jobs posted in the last how many days"
       />
-      <div className="mt-1 flex justify-between text-[11px] text-slate-400">
+      <div className={`mt-1 justify-between text-[11px] text-slate-400 ${compact ? 'hidden' : 'flex'}`}>
         <span>1 day ago</span>
         <span>{MAX_DAYS} days ago</span>
       </div>
@@ -322,6 +322,10 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
+function ColumnTitle({ children }: { children: React.ReactNode }) {
+  return <h3 className="border-b border-slate-100 pb-1.5 text-sm font-semibold text-slate-900">{children}</h3>
+}
+
 function Check({
   label,
   count,
@@ -348,6 +352,100 @@ function Check({
       </span>
       {count !== undefined && <span className="shrink-0 text-xs tabular-nums text-slate-400">{count}</span>}
     </label>
+  )
+}
+
+/** One choice from a few, as a row of pills (takes one line instead of a list). */
+function Pills<T>({ options, value, onChange }: { options: { value: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5" role="radiogroup">
+      {options.map((o) => {
+        const on = o.value === value
+        return (
+          <button
+            key={String(o.value)}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(o.value)}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+              on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 text-slate-700 hover:border-slate-300'
+            }`}
+          >
+            {o.label}
+            {o.count !== undefined && <span className={`tabular-nums ${on ? 'text-indigo-100' : 'text-slate-400'}`}>{o.count}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Several choices at once, as toggle pills. */
+function Toggles({ options, selected, onToggle }: { options: { value: string; label: string; count?: number }[]; selected: string[]; onToggle: (v: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5" role="group">
+      {options.map((o) => {
+        const on = selected.includes(o.value)
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onToggle(o.value)}
+            className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+              on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 text-slate-700 hover:border-slate-300'
+            }`}
+            title={o.label}
+          >
+            <span className="truncate">{o.label}</span>
+            {o.count !== undefined && <span className={`tabular-nums ${on ? 'text-indigo-100' : 'text-slate-400'}`}>{o.count}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** A long list (places, companies) in a fixed space: a small search, then the picked and the biggest few as pills. */
+function ChipPicker({
+  options,
+  selected,
+  onToggle,
+  noun,
+  top = 8,
+}: {
+  options: { value: string; label: string; count?: number }[]
+  selected: string[]
+  onToggle: (v: string) => void
+  noun: string
+  top?: number
+}) {
+  const [q, setQ] = useState('')
+  const needle = q.trim().toLowerCase()
+  const matching = needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options
+  const picked = options.filter((o) => selected.includes(o.value))
+  const rest = matching.filter((o) => !selected.includes(o.value)).slice(0, Math.max(0, top - (needle ? 0 : picked.length)))
+  const shown = needle ? rest : [...picked, ...rest]
+  const hidden = matching.length - shown.filter((o) => !selected.includes(o.value) || needle).length
+  return (
+    <div className="space-y-2">
+      {options.length > top && (
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            className="input-field py-1 pl-8 text-xs"
+            placeholder={`Search ${options.length} ${noun}`}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+      )}
+      {needle && picked.length > 0 && <Toggles options={picked} selected={selected} onToggle={onToggle} />}
+      <Toggles options={shown} selected={selected} onToggle={onToggle} />
+      {shown.length === 0 && <p className="text-xs text-slate-500">No {noun} match “{q}”.</p>}
+      {hidden > 0 && !needle && <p className="text-[11px] text-slate-400">+{hidden} more: search to find them</p>}
+    </div>
   )
 }
 
@@ -436,10 +534,10 @@ export function FilterDialog({
         role="dialog"
         aria-modal="true"
         aria-label="Filters"
-        className="card flex h-[92vh] w-full max-w-[1180px] flex-col overflow-hidden sm:aspect-video sm:h-auto sm:max-h-[88vh]"
+        className="card flex max-h-[94vh] w-full max-w-[1100px] flex-col overflow-hidden"
         onClick={(ev) => ev.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-3">
           <div>
             <h2 className="text-base font-semibold text-slate-900">Filters</h2>
             <p className="text-xs text-slate-500">Tick what you want, then press Save. The numbers are jobs in the current search.</p>
@@ -449,67 +547,73 @@ export function FilterDialog({
           </button>
         </div>
 
-        <div className="grid flex-1 grid-cols-1 gap-x-8 gap-y-6 overflow-y-auto px-6 py-5 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-6">
+        <div className="border-b border-slate-100 px-6 py-3">
+          <QuickFilters filters={draft} profileReady={profileReady} onChange={setDraft} />
+        </div>
+
+        {/* three columns that fit the window: no scrolling on a desktop screen (small screens still scroll) */}
+        <div className="grid flex-1 grid-cols-1 gap-x-8 gap-y-5 overflow-y-auto px-6 py-5 md:grid-cols-3 lg:overflow-visible">
+          <div className="min-w-0 space-y-5">
+            <ColumnTitle>The advertisement and you</ColumnTitle>
             <Group title="Official advertisement">
-              <Check
-                type="radio"
-                label="Confirmed on the official site"
-                count={confirmed}
-                checked={draft.verification === 'verified'}
-                onChange={() => set({ verification: 'verified' })}
-              />
-              <Check
-                type="radio"
-                label="All jobs, confirmed or not"
-                count={all}
-                checked={draft.verification === 'all'}
-                onChange={() => set({ verification: 'all' })}
+              <Pills
+                value={draft.verification}
+                onChange={(v) => set({ verification: v })}
+                options={[
+                  { value: 'verified' as const, label: 'Confirmed only', count: confirmed },
+                  { value: 'all' as const, label: 'All jobs', count: all },
+                ]}
               />
             </Group>
             <Group title="Eligibility">
-              {(
-                [
-                  [null, 'Any', undefined],
-                  ['possible', 'Eligible or likely eligible', (e.eligible ?? 0) + (e.check ?? 0)],
-                  ['eligible', 'Eligible by every rule', e.eligible ?? 0],
-                ] as const
-              ).map(([val, label, count]) => (
-                <Check
-                  key={String(val)}
-                  type="radio"
-                  label={label}
-                  count={count}
-                  checked={draft.eligibility === val}
-                  onChange={() => set({ eligibility: val })}
-                />
-              ))}
-              {profileReady && (
-                <Check
-                  label="Hide jobs I am not eligible for"
-                  count={e.not_eligible}
-                  checked={draft.hideNotEligible}
-                  onChange={() => set({ hideNotEligible: !draft.hideNotEligible })}
-                />
+              {profileReady ? (
+                <>
+                  <Pills
+                    value={draft.eligibility}
+                    onChange={(v) => set({ eligibility: v })}
+                    options={[
+                      { value: null, label: 'Any' },
+                      { value: 'possible' as const, label: 'Likely eligible', count: (e.eligible ?? 0) + (e.check ?? 0) },
+                      { value: 'eligible' as const, label: 'Fully eligible', count: e.eligible ?? 0 },
+                    ]}
+                  />
+                  <Check
+                    label="Hide jobs I am not eligible for"
+                    count={e.not_eligible}
+                    checked={draft.hideNotEligible}
+                    onChange={() => set({ hideNotEligible: !draft.hideNotEligible })}
+                  />
+                </>
+              ) : (
+                <p className="text-xs text-slate-500">Fill in your profile to check eligibility.</p>
               )}
-              {!profileReady && <p className="px-1 text-xs text-slate-500">Fill in your profile to check eligibility.</p>}
             </Group>
             {profileReady && (
               <Group title="Match with your profile">
-                {[null, 40, 60, 75].map((m) => (
-                  <Check
-                    key={String(m)}
-                    type="radio"
-                    label={m === null ? 'Any match' : `${m}% or more`}
-                    checked={draft.minMatch === m}
-                    onChange={() => set({ minMatch: m })}
-                  />
-                ))}
+                <Pills
+                  value={draft.minMatch}
+                  onChange={(m) => set({ minMatch: m })}
+                  options={[null, 40, 60, 75].map((m) => ({ value: m, label: m === null ? 'Any' : `${m}%+` }))}
+                />
+              </Group>
+            )}
+            {hasClosing && (
+              <Group title="Apply by (last date)">
+                <Pills
+                  value={draft.closingWithinDays}
+                  onChange={(d) => set({ closingWithinDays: d })}
+                  options={([null, 3, 7, 14] as const).map((d) => ({
+                    value: d,
+                    label: d === null ? 'Any date' : `${d} days`,
+                    count: d === null ? undefined : closing[String(d)] ?? 0,
+                  }))}
+                />
               </Group>
             )}
           </div>
 
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-5">
+            <ColumnTitle>When and what</ColumnTitle>
             <Group title="Time range">
               <Check
                 label="Any time"
@@ -517,110 +621,74 @@ export function FilterDialog({
                 onChange={() => set({ postedWithinDays: draft.postedWithinDays ? null : 30, postedFrom: null, postedTo: null })}
               />
               {draft.postedWithinDays ? (
-                <div className="px-1 pt-1">
-                  <DaysSlider value={draft.postedWithinDays} onChange={(d) => set({ postedWithinDays: d, postedFrom: null, postedTo: null })} />
+                <div className="px-1">
+                  <DaysSlider compact value={draft.postedWithinDays} onChange={(d) => set({ postedWithinDays: d, postedFrom: null, postedTo: null })} />
                 </div>
               ) : null}
             </Group>
-            {hasClosing && (
-              <Group title="Apply by (last date)">
-                {([null, 3, 7, 14] as const).map((d) => (
-                  <Check
-                    key={String(d)}
-                    type="radio"
-                    label={d === null ? 'Any date' : `Within ${d} days`}
-                    count={d === null ? undefined : closing[String(d)] ?? 0}
-                    checked={draft.closingWithinDays === d}
-                    onChange={() => set({ closingWithinDays: d })}
-                  />
-                ))}
+            {showExperience && (
+              <Group title="Experience required">
+                <Toggles
+                  options={experience.map((k) => ({ value: k, label: EXPERIENCE_LABELS[k] ?? k, count: facets?.experience[k] }))}
+                  selected={draft.experience}
+                  onToggle={(k) => set({ experience: toggle(draft.experience, k) })}
+                />
               </Group>
             )}
             {showTypes && (
               <Group title="Job type">
-                {jobTypes.map((k) => (
-                  <Check
-                    key={k}
-                    label={JOB_TYPE_LABELS[k] ?? k}
-                    count={facets?.jobTypes[k]}
-                    checked={draft.jobTypes.includes(k)}
-                    onChange={() => set({ jobTypes: toggle(draft.jobTypes, k) })}
-                  />
-                ))}
-              </Group>
-            )}
-          </div>
-
-          <div className="space-y-6">
-            {showExperience && (
-              <Group title="Experience required">
-                {experience.map((k) => (
-                  <Check
-                    key={k}
-                    label={EXPERIENCE_LABELS[k] ?? k}
-                    count={facets?.experience[k]}
-                    checked={draft.experience.includes(k)}
-                    onChange={() => set({ experience: toggle(draft.experience, k) })}
-                  />
-                ))}
-              </Group>
-            )}
-            <Group title="Work setup and pay">
-              <Check label="Remote jobs only" checked={draft.remoteOnly} onChange={() => set({ remoteOnly: !draft.remoteOnly })} />
-              <Check label="Salary shown" checked={draft.salaryOnly} onChange={() => set({ salaryOnly: !draft.salaryOnly })} />
-              {jobBoards && (
-                <Check
-                  label="Include job boards"
-                  checked={draft.includeJobBoards}
-                  onChange={() => set({ includeJobBoards: !draft.includeJobBoards })}
+                <Toggles
+                  options={jobTypes.map((k) => ({ value: k, label: JOB_TYPE_LABELS[k] ?? k, count: facets?.jobTypes[k] }))}
+                  selected={draft.jobTypes}
+                  onToggle={(k) => set({ jobTypes: toggle(draft.jobTypes, k) })}
                 />
-              )}
-            </Group>
-            {industries.length > 1 && (
-              <Group title="Industry">
-                {industries.map(([name, n]) => (
-                  <Check
-                    key={name}
-                    label={name}
-                    count={n}
-                    checked={draft.industries.includes(name)}
-                    onChange={() => set({ industries: toggle(draft.industries, name) })}
-                  />
-                ))}
               </Group>
+            )}
+            {jobBoards && (
+              <Check
+                label="Include job boards"
+                checked={draft.includeJobBoards}
+                onChange={() => set({ includeJobBoards: !draft.includeJobBoards })}
+              />
             )}
           </div>
 
-          <div className="min-w-0 space-y-6">
+          <div className="min-w-0 space-y-5">
+            <ColumnTitle>Where and who</ColumnTitle>
             {places.length > 1 && (
               <Group title="Location">
-                <div className="max-h-56 space-y-0.5 overflow-y-auto pr-1">
-                  {places.map(([name, n]) => (
-                    <Check
-                      key={name}
-                      label={name}
-                      count={n}
-                      checked={draft.locations.includes(name)}
-                      onChange={() => set({ locations: toggle(draft.locations, name) })}
-                    />
-                  ))}
-                </div>
+                <ChipPicker
+                  noun="places"
+                  options={places.map(([name, n]) => ({ value: name, label: name, count: n }))}
+                  selected={draft.locations}
+                  onToggle={(name) => set({ locations: toggle(draft.locations, name) })}
+                />
               </Group>
             )}
             {companies.length > 1 && (
               <Group title="Company / source">
-                <div className="max-h-56 space-y-0.5 overflow-y-auto pr-1">
-                  {companies.map((c) => (
-                    <Check
-                      key={c.id ?? 0}
-                      label={c.name}
-                      count={c.count}
-                      checked={draft.onlyCompanyIds.includes(c.id ?? 0)}
-                      onChange={() => set({ onlyCompanyIds: toggle(draft.onlyCompanyIds, c.id ?? 0) })}
-                    />
-                  ))}
-                </div>
+                <ChipPicker
+                  noun="companies"
+                  top={6}
+                  options={companies.map((c) => ({ value: String(c.id ?? 0), label: c.name, count: c.count }))}
+                  selected={draft.onlyCompanyIds.map(String)}
+                  onToggle={(id) => set({ onlyCompanyIds: toggle(draft.onlyCompanyIds, Number(id)) })}
+                />
               </Group>
+            )}
+            {industries.length > 1 && (
+              <Group title="Industry">
+                <ChipPicker
+                  noun="industries"
+                  top={6}
+                  options={industries.map(([name, n]) => ({ value: name, label: name, count: n }))}
+                  selected={draft.industries}
+                  onToggle={(name) => set({ industries: toggle(draft.industries, name) })}
+                />
+              </Group>
+            )}
+            {places.length <= 1 && companies.length <= 1 && industries.length <= 1 && (
+              <p className="text-xs text-slate-500">All the jobs found are in one place and from one source.</p>
             )}
           </div>
         </div>

@@ -27,6 +27,8 @@ _EMBEDDED_RE = re.compile(
     r"|[a-z0-9\-]+\.wd\d+\.myworkdayjobs\.com/[^\s\"'<>]+"
     r"|wd\d+\.myworkdaysite\.com/[^\s\"'<>]+"
     r"|[a-z0-9.\-]+/api/pcsx/[^\s\"'<>]*[?&]domain=[^&\s\"'<>]+"
+    r"|[a-z0-9.\-]+/hcmUI/CandidateExperience/[a-z_\-]+/sites/[^\s\"'<>]+"
+    r"|[a-z0-9.\-]+/hcmRestApi/resources/[^\s\"'<>]*siteNumber(?:=|%3D)[A-Za-z0-9_]+"
     r")",
     re.IGNORECASE,
 )
@@ -76,6 +78,15 @@ def detect_source(url: str) -> SourceSpec | None:
         return SourceSpec(platform="eightfold", params={"host": host, "domain": query["domain"][0]})
     if host.endswith(".eightfold.ai") and (query.get("domain") or [""])[0]:
         return SourceSpec(platform="eightfold", params={"host": host, "domain": query["domain"][0]})
+    if "CandidateExperience" in parts and "sites" in parts:  # an Oracle Recruiting Cloud careers site
+        i = parts.index("sites")
+        site = re.sub(r"[^A-Za-z0-9_].*$", "", parts[i + 1]) if i + 1 < len(parts) else ""
+        if site:
+            return SourceSpec(platform="oracle", params={"host": host, "site": site})
+    if "hcmRestApi" in parts:
+        m = re.search(r"siteNumber=([A-Za-z0-9_]+)", unquote(p.query) + unquote(p.path))
+        if m:
+            return SourceSpec(platform="oracle", params={"host": host, "site": m.group(1)})
     if host in ("amazon.jobs", "www.amazon.jobs"):
         return SourceSpec(platform="amazon", params={})
     return None

@@ -310,6 +310,48 @@ def get_logo(domain: str | None, name: str | None = None) -> Path | None:
         return None
 
 
+def cached_logo(domain: str | None) -> Path | None:
+    """The logo already saved on disk, without going to the network."""
+    domain = clean_domain(domain)
+    if not domain:
+        return None
+    png = logos_dir() / f"{domain}.png"
+    return png if png.is_file() else None
+
+
+_fetch_pool = None
+_fetching: set[str] = set()
+_fetching_guard = threading.Lock()
+
+
+def fetch_logo_later(domain: str | None, name: str | None = None) -> None:
+    """Download a missing logo in the background (a few at a time), so a page full of logos never ties up the
+    server's request threads. The page asks again a little later."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    global _fetch_pool
+    key = clean_domain(domain)
+    if not key:
+        return
+    with _fetching_guard:
+        if key in _fetching:
+            return
+        _fetching.add(key)
+        if _fetch_pool is None:
+            _fetch_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="logo")
+
+    def run() -> None:
+        try:
+            get_logo(domain, name)
+        except Exception:  # a logo is cosmetic: never let it disturb the app
+            pass
+        finally:
+            with _fetching_guard:
+                _fetching.discard(key)
+
+    _fetch_pool.submit(run)
+
+
 def warm_logo_cache(domains: list[str] | list[tuple[str, str]], workers: int = 6) -> None:
     """Download missing logos in the background (called at startup for the built-in directory).
     Each item is a domain, or a (domain, company name) pair: the name lets Wikidata be asked for the official logo."""

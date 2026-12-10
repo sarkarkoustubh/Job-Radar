@@ -9,6 +9,8 @@ Handlers are plain ``def`` so FastAPI runs them in a worker thread (they wait on
 from __future__ import annotations
 
 import json
+import threading
+import time
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -19,12 +21,13 @@ from sqlalchemy.orm import Session
 
 from app.api.profiles import ensure_default_profile
 from app.auth import require_profile
+from app.db import database
 from app.db.database import get_db
 from app.db.models import Company, Profile, SavedSearch
 from app.jobs.connectors.apis import usajobs_configured
 from app.jobs.connectors.boards import configured_boards
 from app.jobs.detect import detect_source, discover_source, guess_company_name
-from app.jobs.logos import clean_domain, get_logo
+from app.jobs.logos import cached_logo, clean_domain, fetch_logo_later
 from app.jobs.http import FetchError, make_client
 from app.jobs.models import Query as JobQuery
 from app.jobs.service import (
@@ -103,13 +106,45 @@ def remove_selected(company_id: int, profile_id: int | None = None, db: Session 
     return {"removed": True, "companyId": company_id}
 
 
+# company id -> (website, name), for logos. A page shows dozens of logos at once; looking each company up in
+# the database would open dozens of connections (too many for the Supabase pooler), so one query fills this map
+# and it is refreshed every few minutes, or at once when an unknown id is asked for (a company just added).
+_LOGO_MAP_TTL_S = 300.0
+_logo_map: dict[int, tuple[str | None, str]] = {}
+_logo_map_at = 0.0
+_logo_map_lock = threading.Lock()
+
+
+def _logo_source(company_id: int) -> tuple[str | None, str] | None:
+    global _logo_map, _logo_map_at
+    now = time.monotonic()
+    hit = _logo_map.get(company_id)
+    if hit is not None and now - _logo_map_at < _LOGO_MAP_TTL_S:
+        return hit
+    with _logo_map_lock:
+        hit = _logo_map.get(company_id)
+        fresh = time.monotonic() - _logo_map_at < 5.0  # another request reloaded it a moment ago
+        if hit is None and fresh:
+            return None
+        if hit is not None and time.monotonic() - _logo_map_at < _LOGO_MAP_TTL_S:
+            return hit
+        with database.SessionLocal() as db:
+            rows = db.execute(select(Company.id, Company.domain, Company.name)).all()
+        _logo_map = {r.id: (r.domain, r.name) for r in rows}
+        _logo_map_at = time.monotonic()
+        return _logo_map.get(company_id)
+
+
 @companies_router.get("/{company_id}/logo", include_in_schema=False)
-def company_logo(company_id: int, db: Session = Depends(get_db)) -> FileResponse:
+def company_logo(company_id: int) -> FileResponse:
     """The company's logo (from its own website, cached on disk). 404 when it has none; the UI then shows initials.
+    A logo not downloaded yet is fetched in the background and the 404 says so (the page asks again shortly).
     Browsers revalidate it (no-cache): a company id can mean another company after a database change."""
-    company = db.get(Company, company_id)
-    path = get_logo(company.domain, company.name) if company is not None else None
+    source = _logo_source(company_id)
+    path = cached_logo(source[0]) if source is not None else None
     if path is None:
+        if source is not None and source[0]:
+            fetch_logo_later(source[0], source[1])
         raise HTTPException(status_code=404, detail="No logo")
     return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-cache"})
 

@@ -9,6 +9,7 @@ import httpx
 
 from app.jobs.connectors.ats import (
     detail_eightfold,
+    detail_oracle,
     detail_smartrecruiters,
     detail_workday,
     fetch_amazon,
@@ -17,6 +18,7 @@ from app.jobs.connectors.ats import (
     fetch_eightfold,
     fetch_greenhouse,
     fetch_lever,
+    fetch_oracle,
     fetch_smartrecruiters,
     fetch_workday,
 )
@@ -24,6 +26,7 @@ from app.jobs.connectors.apis import API_FETCHERS, API_LABELS
 from app.jobs.connectors.feeds import fetch_feed
 from app.jobs.connectors.notices import fetch_listing, fetch_notices
 from app.jobs.connectors.page import detail_page, fetch_page
+from app.jobs.connectors.sitemap import fetch_sitemap
 from app.jobs.models import FetchResult, Query
 
 Fetcher = Callable[[httpx.Client, dict[str, str], Query], FetchResult]
@@ -37,7 +40,9 @@ COMPANY_FETCHERS: dict[str, Fetcher] = {
     "amazon": fetch_amazon,
     "googlecareers": fetch_google_careers,
     "eightfold": fetch_eightfold,
+    "oracle": fetch_oracle,
     "page": fetch_page,
+    "sitemap": fetch_sitemap,
     "feed": fetch_feed,
     "notices": fetch_notices,
     "listing": fetch_listing,
@@ -54,7 +59,7 @@ FEED_PLATFORMS = {"feed", "arbeitnow", "himalayas"}
 # Job sites (feeds, official notice boards, public job APIs) rather than single companies: searched by default.
 SITE_PLATFORMS = {"feed", "notices", "listing", *API_FETCHERS}
 # Platforms whose jobs come straight from the hiring organisation's own site (no need to look for the original).
-OFFICIAL_PLATFORMS = {"greenhouse", "lever", "ashby", "smartrecruiters", "workday", "amazon", "eightfold", "googlecareers", "page", "notices",
+OFFICIAL_PLATFORMS = {"greenhouse", "lever", "ashby", "smartrecruiters", "workday", "amazon", "eightfold", "oracle", "googlecareers", "page", "sitemap", "notices",
                       "un", "usajobs"}
 
 PLATFORM_LABELS = {
@@ -66,7 +71,9 @@ PLATFORM_LABELS = {
     "amazon": "Amazon Jobs",
     "googlecareers": "Google Careers",
     "eightfold": "Eightfold",
+    "oracle": "Oracle Recruiting",
     "page": "Careers page",
+    "sitemap": "Careers site",
     "feed": "Job feed",
     "adzuna": "Adzuna",
     "jooble": "Jooble",
@@ -83,6 +90,8 @@ def fetch_detail(client: httpx.Client, source: str, ref: str) -> dict[str, Any]:
         return detail_workday(client, ref)
     if source == "eightfold":
         return detail_eightfold(client, ref)
+    if source == "oracle":
+        return detail_oracle(client, ref)
     if source == "page":
         return {"description": detail_page(client, ref)}
     return {}

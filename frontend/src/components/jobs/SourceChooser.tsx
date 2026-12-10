@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Building2, CalendarRange, Check, ChevronDown, Globe2, Landmark, Layers, Link2, Loader2, Pencil, Search, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, Building2, CalendarRange, Check, ChevronDown, ExternalLink, Globe2, Landmark, Layers, Link2, Loader2, Pencil, Search, Sparkles, X } from 'lucide-react'
 import { api, ApiError } from '../../api/client'
 import type { Company } from '../../types/api'
 import { CompanyLogo } from './CompanyLogo'
@@ -260,33 +260,14 @@ export function SourceChooser({
         </div>
       )}
 
-      {chosen && mode !== 'custom' && !open && !q && (
-        <div className="px-5 py-4">
-          {pickedHere ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-xs font-medium text-slate-500">Selected:</span>
-              {all
-                .filter((c) => picked.has(c.id))
-                .slice(0, 12)
-                .map((c) => (
-                  <span key={c.id} className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 py-0.5 pl-2.5 pr-1 text-xs text-indigo-900">
-                    {c.name.replace(/\s*\((official)\)\s*$/i, '')}
-                    <button type="button" className="rounded-full p-0.5 hover:bg-indigo-100" onClick={() => setMany([c], false)} aria-label={`Remove ${c.name}`}>
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
-              {pickedHere > 12 && <span className="text-xs text-slate-500">and {pickedHere - 12} more</span>}
-              <button type="button" className="ml-1 text-xs font-medium text-slate-500 hover:text-slate-800" onClick={() => setMany(all, false)}>
-                Clear
-              </button>
-            </div>
-          ) : (
-            <p className="text-sm text-slate-500">
-              Type a name in the search box, press “Select all”, or choose “Browse all {all.length}” to tick sources one by one.
-            </p>
-          )}
-        </div>
+      {chosen && pickedHere > 0 && (
+        <PickedStrip companies={all.filter((c) => picked.has(c.id))} onRemove={(c) => setMany([c], false)} onClear={() => setMany(all, false)} />
+      )}
+
+      {chosen && mode !== 'custom' && !open && !q && pickedHere === 0 && (
+        <p className="px-5 py-4 text-sm text-slate-500">
+          Type a name in the search box, press “Select all”, or choose “Browse all {all.length}” to tick sources one by one.
+        </p>
       )}
 
       <div className={`max-h-[460px] overflow-y-auto px-5 py-4 ${!chosen || (mode !== 'custom' && !open && !q) ? 'hidden' : ''}`}>
@@ -358,6 +339,56 @@ export function SourceChooser({
 const COLS: Record<number, string> = { 1: 'grid-cols-1', 2: 'md:grid-cols-2', 3: 'md:grid-cols-2 xl:grid-cols-3' }
 
 /** One column of the source list: a small heading with its own tick-all, then plain rows. */
+const NAMES_UP_TO = 6 // with more picked than this, the strip shows logos only (names on hover)
+const STRIP_MAX = 60
+
+const cleanName = (name: string) => name.replace(/\s*\((official)\)\s*$/i, '')
+
+/** The picked sources, between the search row and the list: logo and name, or only logos when there are many. */
+function PickedStrip({ companies, onRemove, onClear }: { companies: Company[]; onRemove: (c: Company) => void; onClear: () => void }) {
+  const compact = companies.length > NAMES_UP_TO
+  const shown = companies.slice(0, STRIP_MAX)
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 px-5 py-3" aria-label="Picked sources">
+      <span className="mr-1 text-xs font-medium text-slate-500">
+        Picked <span className="font-semibold text-slate-800">{companies.length}</span>
+      </span>
+      {shown.map((c) =>
+        compact ? (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => onRemove(c)}
+            title={`${cleanName(c.name)}: click to remove`}
+            aria-label={`Remove ${cleanName(c.name)}`}
+            className="group relative rounded-lg ring-1 ring-slate-200 transition hover:ring-rose-300"
+          >
+            <CompanyLogo name={c.name} logoUrl={c.logoUrl} size="sm" />
+            <span className="absolute -right-1 -top-1 hidden h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-white group-hover:flex">
+              <X className="h-3 w-3" />
+            </span>
+          </button>
+        ) : (
+          <span
+            key={c.id}
+            className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 py-0.5 pl-1 pr-1 text-xs text-indigo-900"
+          >
+            <CompanyLogo name={c.name} logoUrl={c.logoUrl} size="xs" />
+            {cleanName(c.name)}
+            <button type="button" className="rounded-full p-0.5 hover:bg-indigo-100" onClick={() => onRemove(c)} aria-label={`Remove ${cleanName(c.name)}`}>
+              <X className="h-3 w-3" />
+            </button>
+          </span>
+        ),
+      )}
+      {companies.length > STRIP_MAX && <span className="text-xs text-slate-500">+{companies.length - STRIP_MAX} more</span>}
+      <button type="button" className="ml-1 text-xs font-medium text-slate-500 hover:text-slate-800" onClick={onClear}>
+        Clear
+      </button>
+    </div>
+  )
+}
+
 function SourceColumn({
   title,
   list,
@@ -408,7 +439,7 @@ function SourceColumn({
                   <button
                     type="button"
                     onClick={() => setMany([c], !on)}
-                    title={c.status === 'error' && c.statusMessage ? `${c.name}: ${c.statusMessage}` : c.name}
+                    title={c.linkOnly ? `${c.name}: ${c.linkOnly} Its careers page opens instead.` : c.status === 'error' && c.statusMessage ? `${c.name}: ${c.statusMessage}` : c.name}
                     className={`flex w-full min-w-0 items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-sm transition-all duration-150 hover:-translate-y-px hover:shadow-sm ${
                       on ? 'border-indigo-300 bg-indigo-50 text-slate-900' : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-200 hover:bg-slate-50'
                     }`}
@@ -416,7 +447,7 @@ function SourceColumn({
                     <Tick checked={on} />
                     <CompanyLogo name={c.name} logoUrl={c.logoUrl} size="xs" />
                     <span className="min-w-0 flex-1 truncate">{c.name.replace(/\s*\((official)\)\s*$/i, '')}</span>
-                    {c.status === 'error' && <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />}
+                    {c.linkOnly ? <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" /> : c.status === 'error' && <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />}
                   </button>
                 </li>
               )
@@ -438,7 +469,7 @@ function SourceGrid({ list, picked, setMany }: { list: Company[]; picked: Set<nu
             <button
               type="button"
               onClick={() => setMany([c], !on)}
-              title={c.status === 'error' && c.statusMessage ? `${c.name}: ${c.statusMessage}` : c.name}
+              title={c.linkOnly ? `${c.name}: ${c.linkOnly} Its careers page opens instead.` : c.status === 'error' && c.statusMessage ? `${c.name}: ${c.statusMessage}` : c.name}
               {...tiltProps}
               className={`card-3d flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm [--lift-hover:-3px] ${
                 on ? '!border-indigo-300 !bg-indigo-50/70 text-slate-900' : 'text-slate-700'
@@ -447,7 +478,7 @@ function SourceGrid({ list, picked, setMany }: { list: Company[]; picked: Set<nu
               <Tick checked={on} />
               <CompanyLogo name={c.name} logoUrl={c.logoUrl} size="xs" />
               <span className="min-w-0 flex-1 truncate">{c.name.replace(/\s*\((official)\)\s*$/i, '')}</span>
-              {c.status === 'error' && <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />}
+              {c.linkOnly ? <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" /> : c.status === 'error' && <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />}
             </button>
           </li>
         )

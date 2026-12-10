@@ -185,6 +185,8 @@ export interface Company {
   statusMessage: string | null
   jobCount: number
   lastFetchedAt: string | null
+  /** Why its careers site cannot be read automatically; it is offered as a link instead. */
+  linkOnly?: string | null
 }
 
 export interface SourceStatus {
@@ -193,6 +195,9 @@ export interface SourceStatus {
   board?: string
   ok: boolean
   message: string | null
+  /** A careers site that cannot be read automatically: shown as a link to it. */
+  linkOnly?: boolean
+  careersUrl?: string | null
   jobCount?: number
   newJobs: number
   refreshed: boolean

@@ -35,6 +35,7 @@ class _PageParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.jsonld: list[str] = []
         self.links: list[tuple[str, str]] = []
+        self.link_firsts: list[str] = []  # each link's first piece of text (a job card's title, without the rest of the card)
         self.title = ""
         self._in_ld = False
         self._in_title = False
@@ -58,7 +59,9 @@ class _PageParser(HTMLParser):
         elif tag == "title":
             self._in_title = False
         elif tag == "a" and self._href is not None:
-            self.links.append((re.sub(r"\s+", " ", "".join(self._link_text)).strip(), self._href))
+            self.links.append((re.sub(r"\s+", " ", " ".join(self._link_text)).strip(), self._href))
+            pieces = [t for t in (re.sub(r"\s+", " ", x).strip() for x in self._link_text) if len(t) >= 3]
+            self.link_firsts.append(pieces[0] if pieces else "")
             self._href = None
 
     def handle_data(self, data: str) -> None:
@@ -238,8 +241,8 @@ def jobs_from_ai(text: str, links: list[tuple[str, str]], page_url: str, company
 
 
 _JOB_HREF = re.compile(r"/(jobs?|positions?|openings?|vacanc(?:y|ies)|requisitions?|job-?details?|careers?/[^/]+/[^/]+)/[^/?#]*\d|[?&](job_?id|req_?id|jid|requisition)=", re.I)
-_NOT_TITLE = re.compile(r"^(apply|view|read more|learn more|see all|all jobs|search|login|sign in|home|careers?|jobs?|next|previous|load more|"
-                        r"view all|view job|view details|details|show more|\d+)$", re.I)
+_NOT_TITLE = re.compile(r"^(apply|apply now|apply here|quick apply|view|read more|learn more|know more|see all|see details|all jobs|search|login|sign in|"
+                        r"home|careers?|jobs?|next|previous|load more|explore|view all|view job|view more|view details|details|show more|share|save|\d+)$", re.I)
 
 
 def jobs_from_links(links: list[tuple[str, str]], page_url: str, company: str) -> list[JobItem]:
@@ -260,14 +263,51 @@ def jobs_from_links(links: list[tuple[str, str]], page_url: str, company: str) -
     return items if len(items) >= 3 else []
 
 
-def _read_html(html: str, final_url: str, company: str, *, rendered: bool) -> tuple[list[JobItem], str, bool]:
-    """(jobs, method, page had text). Structured data first, then the AI reader, then (rendered pages) job links."""
+_LIST_TEXT = re.compile(
+    r"\b((search|view|see|browse|explore|find|all|current|open|latest|our)\s+(all\s+|our\s+|current\s+|open\s+)?"
+    r"(jobs?|openings?|positions?|roles?|opportunities|vacanc(y|ies)|requisitions?)|job\s*(search|openings?|listings?|board)|"
+    r"(open|available)\s+positions?|current\s+vacanc(y|ies)|search\s+(and|&)\s+apply)\b", re.I)
+_LIST_HREF = re.compile(
+    r"(job-?search|search-?results|search-?jobs|jobs?/search|/jobs/?($|[?#])|/openings|/vacanc|/open-positions|"
+    r"/current-openings|/careers?/(jobs|search|openings|opportunities)|/job-?list|/requisitions|candidate/jobs|/careersection/)", re.I)
+# job boards whose pages are never read (their terms forbid it)
+_NEVER_FOLLOW = ("linkedin.com", "naukri.com", "indeed.", "glassdoor.", "monster.", "foundit.in", "shine.com", "instahyre.com")
+
+
+def find_list_links(links: list[tuple[str, str]], page_url: str) -> list[str]:
+    """The page's own links to its full job list ("Search jobs", "View openings", .../job-search), best first."""
+    here = page_url.split("#")[0].rstrip("/")
+    scored: dict[str, int] = {}
+    for label, href in links:
+        if href.startswith(("mailto:", "tel:", "javascript:", "#")):
+            continue
+        url = urljoin(page_url, href).split("#")[0]
+        host = urlparse(url).netloc.lower()
+        if not url.startswith("http") or url.rstrip("/") == here or any(b in host for b in _NEVER_FOLLOW):
+            continue
+        if _JOB_HREF.search(url):  # a single job's page, not the list
+            continue
+        score = (2 if _LIST_TEXT.search(label or "") else 0) + (1 if _LIST_HREF.search(url) else 0)
+        if score and re.search(r"[?&](categor|team|department|function|location)|/c/", url, re.I):
+            score -= 1  # a filtered part of the list, not the whole list
+        if score > 0:
+            scored[url] = max(score, scored.get(url, 0))
+    return sorted(scored, key=lambda u: (-scored[u], len(u)))
+
+
+def _parse(html: str) -> _PageParser:
     parser = _PageParser()
     try:
         parser.feed(html)
         parser.close()
     except Exception:
         pass
+    return parser
+
+
+def _read_html(html: str, final_url: str, company: str, *, rendered: bool) -> tuple[list[JobItem], str, bool]:
+    """(jobs, method, page had text). Structured data first, then the AI reader, then job links."""
+    parser = _parse(html)
     items = jobs_from_jsonld(parser.jsonld, final_url, company)
     if items:
         return items, "structured", True
@@ -275,41 +315,112 @@ def _read_html(html: str, final_url: str, company: str, *, rendered: bool) -> tu
     ai_items = jobs_from_ai(text, parser.links, final_url, company) if len(text) > 200 else None
     if ai_items:
         return ai_items, "ai", True
-    if rendered:
-        link_items = jobs_from_links(parser.links, final_url, company)
-        if link_items:
-            return link_items, "links", True
+    titled = [(first or label, href) for (label, href), first in zip(parser.links, parser.link_firsts)]
+    link_items = jobs_from_links(titled, final_url, company)
+    if link_items:
+        return link_items, "links", True
     return [], ("ai-none" if ai_items is None else "ai-empty") if len(text) >= 500 else "js", len(text) >= 500
+
+
+def _platform_result(client: httpx.Client, blob: str, company: str, query: Query) -> FetchResult | None:
+    """A known hiring platform the page links to or loads its jobs from, read directly (the whole list)."""
+    from app.jobs.connectors import COMPANY_FETCHERS
+    from app.jobs.detect import find_embedded_source
+
+    spec = find_embedded_source(blob)
+    if spec is None or spec.platform == "page" or spec.platform not in COMPANY_FETCHERS:
+        return None
+    try:
+        result = COMPANY_FETCHERS[spec.platform](client, {**spec.params, "name": company}, query)
+    except FetchError:
+        return None
+    if not result.items:
+        return None
+    result.meta.update(detected=spec.model_dump())
+    return result
+
+
+def _render(client: httpx.Client, url: str, company: str, query: Query) -> tuple[FetchResult | None, list[str], bool]:
+    """Run the page's JavaScript in the headless browser (when set up) and read it.
+    Returns (result, the rendered page's job-list links, page had text)."""
+    from app.jobs.connectors.browser import render_page
+
+    if time.time() < _browser_skip.get(url, 0):  # a page the browser found nothing on is not tried again for a day
+        return None, [], False
+    shown = render_page(url)
+    if not shown:
+        return None, [], False
+    rendered_url, rendered_html, requested = shown
+    result = _platform_result(client, "\n".join(requested) + "\n" + rendered_html, company, query)
+    if result:
+        result.meta["method"] = "browser-platform"
+        return result, [], True
+    items, method, has_text = _read_html(rendered_html, rendered_url, company, rendered=True)
+    if items:
+        return FetchResult(items=items, complete=True, meta={"method": "browser-" + method}), [], True
+    _browser_skip[url] = time.time() + 24 * 3600
+    return None, find_list_links(_parse(rendered_html).links, rendered_url), has_text
+
+
+def _try_list_page(client: httpx.Client, url: str, company: str, query: Query) -> FetchResult | None:
+    """Read a page the careers page links to as its job list (plain first, then rendered)."""
+    try:
+        if not robots_allowed(client, check_public_url(url)):
+            return None
+        final, html = fetch_page_html(client, url)
+    except (FetchError, ValueError):
+        return None
+    result = _platform_result(client, html, company, query)
+    if result is None:
+        items, method, _ = _read_html(html, final, company, rendered=False)
+        result = FetchResult(items=items, complete=True, meta={"method": method}) if items else None
+    if result is None:
+        result, _, _ = _render(client, final, company, query)
+    if result is not None:
+        result.meta["list_page"] = final
+    return result
 
 
 def fetch_page(client: httpx.Client, params: dict[str, str], query: Query) -> FetchResult:
     url = params["url"]
     company = params.get("name", "")
     final_url, html = fetch_page_html(client, url)
+    # 1. a hiring platform the page links to, then jobs written into the page itself
+    result = _platform_result(client, html, company, query)
+    if result:
+        result.meta["method"] = "platform"
+        return result
     items, method, has_text = _read_html(html, final_url, company, rendered=False)
     if items:
         return FetchResult(items=items, complete=True, meta={"method": method})
-    # nothing in the plain HTML: let a headless browser run the page's JavaScript (when set up) and read again
-    from app.jobs.connectors.browser import render_page
+    # 2. the page's own "Search jobs" / "View openings" link (careers home pages often show no jobs)
+    tried: set[str] = set()
+    for link in find_list_links(_parse(html).links, final_url)[:2]:
+        tried.add(link)
+        result = _try_list_page(client, link, company, query)
+        if result:
+            return result
+    # 3. the job pages the site lists in its sitemap for search engines
+    from app.jobs.connectors.sitemap import fetch_sitemap, find_job_sitemap
 
-    if time.time() >= _browser_skip.get(final_url, 0):  # a page the browser found nothing on is not tried again for a day
-        shown = render_page(final_url)
-        if shown:
-            rendered_url, rendered_html, requested = shown
-            # the page often loads its jobs from a hiring platform: read that directly (the whole list, with descriptions)
-            from app.jobs.connectors import COMPANY_FETCHERS
-            from app.jobs.detect import find_embedded_source
-
-            spec = find_embedded_source("\n".join(requested) + "\n" + rendered_html)
-            if spec is not None and spec.platform != "page" and spec.platform in COMPANY_FETCHERS:
-                result = COMPANY_FETCHERS[spec.platform](client, {**spec.params, "name": company}, query)
-                if result.items:
-                    result.meta.update(method="browser-platform", detected=spec.model_dump())
-                    return result
-            items, method, has_text = _read_html(rendered_html, rendered_url, company, rendered=True)
-            if items:
-                return FetchResult(items=items, complete=True, meta={"method": "browser-" + method})
-            _browser_skip[final_url] = time.time() + 24 * 3600
+    sitemap = find_job_sitemap(client, final_url)
+    if sitemap:
+        try:
+            result = fetch_sitemap(client, {"url": sitemap, "name": company}, query)
+        except FetchError:
+            result = None
+        if result and result.items:
+            result.meta.update(method="sitemap", detected={"platform": "sitemap", "params": {"url": sitemap}})
+            return result
+    # 4. the page drawn by its JavaScript, and then the job-list link that only the drawn page shows
+    result, more_links, rendered_text = _render(client, final_url, company, query)
+    if result:
+        return result
+    has_text = has_text or rendered_text
+    for link in [x for x in more_links if x not in tried][:1]:
+        result = _try_list_page(client, link, company, query)
+        if result:
+            return result
     if not has_text:
         msg = ("This page loads its job list with JavaScript, so no jobs could be read from it. "
                "Try pasting the link of the page that shows the actual list of jobs.")

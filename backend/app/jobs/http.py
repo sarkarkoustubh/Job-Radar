@@ -278,14 +278,32 @@ def _robots_allow(text: str, url: str, agent: str = "jobradar") -> bool:
     return allowed
 
 
-def robots_allowed(client: httpx.Client, url: str) -> bool:
-    """Respect the site's robots.txt for pages we read directly (and for job APIs that have a rule)."""
+_ROBOTS_TTL_S = 0.0 if "pytest" in sys.modules else 900.0
+_robots_cache: dict[str, tuple[float, str | None]] = {}  # robots.txt address -> (when read, text or None)
+
+
+def _robots_text(client: httpx.Client, url: str) -> str | None:
     parsed = urlparse(url)
     robots_url = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
+    hit = _robots_cache.get(robots_url)
+    if hit and time.monotonic() - hit[0] < _ROBOTS_TTL_S:
+        return hit[1]
     try:
         resp = client.get(robots_url, timeout=10.0)
+        text = resp.text if resp.status_code < 400 else None
     except httpx.HTTPError:
-        return True
-    if resp.status_code >= 400:
-        return True
-    return _robots_allow(resp.text, url)
+        text = None
+    _robots_cache[robots_url] = (time.monotonic(), text)
+    return text
+
+
+def robots_allowed(client: httpx.Client, url: str) -> bool:
+    """Respect the site's robots.txt for pages we read directly (and for job APIs that have a rule)."""
+    text = _robots_text(client, url)
+    return True if text is None else _robots_allow(text, url)
+
+
+def robots_sitemaps(client: httpx.Client, url: str) -> list[str]:
+    """The sitemaps a site's robots.txt points to."""
+    text = _robots_text(client, url) or ""
+    return [m.strip() for m in re.findall(r"(?im)^\s*sitemap\s*:\s*(\S+)", text)]

@@ -39,6 +39,10 @@ def _fresh_site_limits(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.jobs import http as jobs_http
 
     monkeypatch.setattr(jobs_http, "site_gate", jobs_http._SiteGate())
+    from app.api import jobs as jobs_api
+
+    monkeypatch.setattr(jobs_api, "_logo_map", {})  # company ids mean other companies in each test database
+    monkeypatch.setattr(jobs_api, "_logo_map_at", 0.0)
 
 
 @pytest.fixture(autouse=True)

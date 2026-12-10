@@ -1,8 +1,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
-import { applyByLabel, JobRow, JobTile, loadView, ViewSwitcher, viewListClass, type ViewMode } from '../components/jobs/JobViews'
+import { applyByLabel, JobRow, JobTile, loadView, ViewMenu, viewListClass, type ViewMode } from '../components/jobs/JobViews'
 import { tiltProps } from '../components/jobs/tilt'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Bell, BellRing, Briefcase, CalendarClock, Clock, GraduationCap, Globe2, Loader2, MapPin, RefreshCw, Search, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, Bell, BellRing, Briefcase, CalendarClock, Clock, ExternalLink, GraduationCap, Globe2, Loader2, MapPin, RefreshCw, Search, Sparkles, X } from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import type { Company, EligibilityStatus, JobAlert, JobSearchRequest, JobSearchResponse, JobSummary, SortOrder } from '../types/api'
 import { ALERTS_CHANGED } from '../components/Layout'
@@ -10,9 +10,9 @@ import { JobDetailPanel } from '../components/jobs/JobDetailPanel'
 import { postedLabel } from '../components/jobs/format'
 import { CompanyLogo } from '../components/jobs/CompanyLogo'
 import { MatchRing } from '../components/jobs/Match'
-import { activeFilterCount, AppliedFilters, DEFAULT_FILTERS, FilterButton, FilterDialog, QuickFilters, type JobFilters } from '../components/jobs/Filters'
+import { activeFilterCount, AppliedFilters, DEFAULT_FILTERS, FilterButton, FilterDialog, type JobFilters } from '../components/jobs/Filters'
 import { EligibilityPill, VerifyBadge } from '../components/jobs/Official'
-import { AllSitesDialog } from '../components/jobs/AllSites'
+import { setAlertAction } from '../pageActions'
 import { SourceChooser, SourceSummary, TimeRangeDialog } from '../components/jobs/SourceChooser'
 import { loadSearch, saveSearch, searchKey } from '../searchCache'
 
@@ -85,7 +85,6 @@ export function JobsPage() {
   const [alertNote, setAlertNote] = useState<string | null>(null)
   const searchId = useRef(0)
   const polls = useRef(0)
-  const [sitesOpen, setSitesOpen] = useState(false)
   // when the list on screen is a saved one from this browser (shown while the server checks for new jobs)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const sources = useRef<number[]>([]) // the sources the current search reads, for the saved-search key
@@ -291,8 +290,24 @@ export function JobsPage() {
     await reloadAlerts()
   }
 
+  // "Get alerts for this search" lives in the sidebar's Settings menu; this page tells it what to save
+  const saveAlertRef = useRef(saveAlert)
+  saveAlertRef.current = saveAlert
+  useEffect(() => {
+    setAlertAction({
+      unavailable: !result
+        ? 'Run a search first, then save it as an alert here.'
+        : activeAlert
+          ? 'You are looking at an alert already. Choose "Show all jobs" to save a new one.'
+          : null,
+      run: () => void saveAlertRef.current(),
+    })
+  }, [result, activeAlert])
+  useEffect(() => () => setAlertAction(null), [])
+
   const started = result !== null || searching
   const failed = result?.sources.filter((s) => !s.ok) ?? []
+  const linkOnly = result?.sources.filter((s) => s.linkOnly && s.careersUrl) ?? []
   const pending = result?.checking.pending ?? 0
   const grouped = filters.sort === 'match'
 
@@ -452,17 +467,6 @@ export function JobsPage() {
               {result.total} {result.total === 1 ? 'job' : 'jobs'} found
             </h2>
             <div className="ml-auto flex flex-wrap items-center gap-3">
-              {!activeAlert && (
-                <button
-                  type="button"
-                  className="btn-secondary py-1.5 text-xs"
-                  onClick={saveAlert}
-                  title="Save this search and get told about new jobs that match it"
-                >
-                  <Bell className="h-3.5 w-3.5" />
-                  Get alerts
-                </button>
-              )}
               <button
                 type="button"
                 className="btn-secondary py-1.5 text-xs"
@@ -473,11 +477,7 @@ export function JobsPage() {
                 <RefreshCw className={`h-3.5 w-3.5 ${searching ? 'animate-spin' : ''}`} />
                 Check for new jobs
               </button>
-              <button type="button" className="btn-secondary py-1.5 text-xs" onClick={() => setSitesOpen(true)} title="Other job websites you can search yourself">
-                <Globe2 className="h-3.5 w-3.5" />
-                More job sites
-              </button>
-              <ViewSwitcher value={view} onChange={setView} />
+              <ViewMenu value={view} onChange={setView} />
               <label className="flex items-center gap-1.5 text-xs text-slate-500">
                 Order
                 <select
@@ -492,7 +492,6 @@ export function JobsPage() {
             </div>
           </div>
 
-          <QuickFilters filters={filters} profileReady={result.profileReady} onChange={changeFilters} />
           <AppliedFilters filters={filters} facets={result.facets} onChange={changeFilters} />
 
           {pending > 0 && (
@@ -505,6 +504,29 @@ export function JobsPage() {
             </div>
           )}
 
+          {linkOnly.length > 0 && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <p>
+                {linkOnly.length === 1 ? 'This careers site does' : 'These careers sites do'} not let tools read their job lists, so
+                {linkOnly.length === 1 ? ' it is' : ' they are'} not searched here. Open {linkOnly.length === 1 ? 'it' : 'them'} directly:
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {linkOnly.map((s) => (
+                  <a
+                    key={s.name}
+                    href={s.careersUrl ?? undefined}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={s.message ?? undefined}
+                    className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-medium text-indigo-700 hover:border-indigo-300 hover:bg-indigo-50"
+                  >
+                    {s.name.replace(/\s*\((official)\)\s*$/i, '')} <ExternalLink className="h-3 w-3" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
           {failed.length > 0 && (
             <details className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
               <summary className="cursor-pointer">
@@ -512,11 +534,19 @@ export function JobsPage() {
                 {failed.length} {failed.length === 1 ? 'source' : 'sources'} could not be read right now; showing saved jobs
               </summary>
               <ul className="mt-1 space-y-0.5 text-slate-700">
-                {failed.map((s) => (
-                  <li key={s.name}>
-                    <span className="font-medium">{s.name}:</span> {s.message}
-                  </li>
-                ))}
+                {failed.map((s) => {
+                  const careers = directory?.find((c) => c.id === s.companyId)?.careersUrl
+                  return (
+                    <li key={s.name}>
+                      <span className="font-medium">{s.name}:</span> {s.message}
+                      {careers && (
+                        <a href={careers} target="_blank" rel="noreferrer" className="ml-1.5 inline-flex items-center gap-0.5 font-medium text-indigo-600 hover:underline">
+                          Open its careers page <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </li>
+                  )
+                })}
               </ul>
             </details>
           )}
@@ -572,7 +602,6 @@ export function JobsPage() {
         </section>
       )}
 
-      <AllSitesDialog open={sitesOpen} onClose={() => setSitesOpen(false)} keywords={keywords} location={location} />
 
       <TimeRangeDialog
         open={timeOpen}

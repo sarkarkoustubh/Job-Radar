@@ -108,3 +108,90 @@
     @apply block text-xs font-medium text-slate-600 mb-1.5;
   }
 }
+
+/* ───────────────────────── Dark mode ─────────────────────────
+ * Switched on by the `dark` class on <html> (theme.ts). The app's components use plain Tailwind colours,
+ * so instead of a `dark:` variant on every element, each colour the app uses gets its dark counterpart here.
+ * Neutral surfaces become deep slate, tinted panels become translucent, text is lightened for contrast.
+ */
+.dark {
+  --d-page: #0b1120;
+  --d-surface: #111a2e;
+  --d-raised: #17223a;
+  --d-hover: #1f2b45;
+  --d-line: #26334d;
+  --d-line-strong: #34425f;
+}
+.dark body { background-color: var(--d-page); color: #e2e8f0; }
+
+/* surfaces */
+.dark .bg-white, .dark .card, .dark .bg-\[\#F8FAFC\] { background-color: var(--d-surface); }
+.dark .bg-\[\#F8FAFC\] { background-color: var(--d-page); }
+.dark .bg-white\/95, .dark .bg-white\/80, .dark .bg-white\/70 { background-color: rgb(17 26 46 / 0.9); }
+.dark .bg-slate-50, .dark .bg-slate-50\/60, .dark .bg-slate-50\/50 { background-color: var(--d-raised); }
+.dark .bg-slate-100 { background-color: var(--d-hover); }
+.dark .bg-slate-200 { background-color: var(--d-line); }
+.dark .bg-slate-300 { background-color: var(--d-line-strong); }
+.dark .bg-slate-900 { background-color: #334155; }
+.dark .hover\:bg-white:hover, .dark .hover\:bg-slate-50:hover, .dark .focus\:bg-slate-50:focus { background-color: var(--d-raised); }
+.dark .hover\:bg-slate-100:hover, .dark .hover\:bg-slate-200:hover { background-color: var(--d-hover); }
+.dark .hover\:bg-slate-800:hover { background-color: #475569; }
+
+/* lines */
+.dark .border-slate-100, .dark .border-slate-200, .dark .border-slate-200\/90, .dark .border-slate-200\/80,
+.dark .divide-slate-100 > * + *, .dark .divide-slate-200\/70 > * + * { border-color: var(--d-line); }
+.dark .border-slate-300, .dark .hover\:border-slate-300:hover { border-color: var(--d-line-strong); }
+.dark .ring-slate-200, .dark .ring-slate-300 { --tw-ring-color: var(--d-line-strong); }
+.dark .ring-white { --tw-ring-color: var(--d-surface); }
+
+/* text */
+.dark .text-slate-900, .dark .hover\:text-slate-900:hover { color: #f1f5f9; }
+.dark .text-slate-800, .dark .hover\:text-slate-800:hover { color: #e2e8f0; }
+.dark .text-slate-700, .dark .hover\:text-slate-700:hover { color: #cbd5e1; }
+.dark .text-slate-600, .dark .hover\:text-slate-600:hover { color: #a9b6c9; }
+.dark .text-slate-500 { color: #8f9db3; }
+.dark .text-slate-400 { color: #74839b; }
+.dark .text-slate-300 { color: #55637b; }
+
+/* indigo (the accent) */
+.dark .bg-indigo-50, .dark .bg-indigo-50\/40, .dark .bg-indigo-50\/50, .dark .bg-indigo-50\/60, .dark .bg-indigo-50\/70,
+.dark .hover\:bg-indigo-50:hover, .dark .hover\:bg-indigo-50\/50:hover { background-color: rgb(99 102 241 / 0.14); }
+.dark .bg-indigo-100, .dark .hover\:bg-indigo-100:hover { background-color: rgb(99 102 241 / 0.24); }
+.dark .border-indigo-100, .dark .border-indigo-200, .dark .hover\:border-indigo-200:hover { border-color: rgb(129 140 248 / 0.3); }
+.dark .border-indigo-300 { border-color: rgb(129 140 248 / 0.55); }
+.dark .text-indigo-600, .dark .text-indigo-700, .dark .hover\:text-indigo-700:hover, .dark .group:hover .group-hover\:text-indigo-700 { color: #a5b4fc; }
+.dark .text-indigo-800, .dark .text-indigo-900, .dark .hover\:text-indigo-900:hover { color: #c7d2fe; }
+
+/* green, amber, red status colours */
+.dark .bg-emerald-50, .dark .bg-emerald-50\/60, .dark .hover\:bg-emerald-100:hover { background-color: rgb(16 185 129 / 0.13); }
+.dark .border-emerald-200, .dark .ring-emerald-200 { border-color: rgb(52 211 153 / 0.3); --tw-ring-color: rgb(52 211 153 / 0.3); }
+.dark .text-emerald-600, .dark .text-emerald-700, .dark .text-emerald-800 { color: #6ee7b7; }
+.dark .bg-amber-50, .dark .bg-amber-100 { background-color: rgb(245 158 11 / 0.13); }
+.dark .border-amber-200, .dark .ring-amber-200 { border-color: rgb(251 191 36 / 0.3); --tw-ring-color: rgb(251 191 36 / 0.3); }
+.dark .text-amber-600, .dark .text-amber-700, .dark .text-amber-800, .dark .text-amber-900 { color: #fcd34d; }
+.dark .bg-rose-50, .dark .bg-rose-50\/50, .dark .bg-rose-100, .dark .hover\:bg-rose-50:hover { background-color: rgb(244 63 94 / 0.13); }
+.dark .border-rose-200 { border-color: rgb(251 113 133 / 0.3); }
+.dark .text-rose-600, .dark .text-rose-700, .dark .text-rose-800, .dark .text-rose-900,
+.dark .hover\:text-rose-600:hover, .dark .hover\:text-rose-700:hover { color: #fda4af; }
+
+/* shared components built with @apply */
+.dark .btn-secondary { background-color: var(--d-raised); border-color: var(--d-line); color: #cbd5e1; }
+.dark .btn-secondary:hover { background-color: var(--d-hover); border-color: var(--d-line-strong); }
+.dark .btn-ghost { color: #a9b6c9; }
+.dark .btn-ghost:hover { background-color: var(--d-hover); color: #f1f5f9; }
+.dark .btn-primary { background-color: #334155; }
+.dark .btn-primary:hover { background-color: #475569; }
+.dark .input-field, .dark select, .dark textarea { background-color: var(--d-page); border-color: var(--d-line); color: #e2e8f0; }
+.dark .input-field::placeholder { color: #64748b; }
+.dark .label-text { color: #a9b6c9; }
+.dark .shadow-card, .dark .card { box-shadow: 0 1px 2px rgb(0 0 0 / 0.4); }
+
+/* the tilting cards: a dark veil over the picture instead of a white one */
+.dark .card-3d {
+  border-color: var(--d-line);
+  background-image: linear-gradient(rgb(17 26 46 / 0.88), rgb(17 26 46 / 0.88)), var(--bg-img, url('/bg/sky.jpg'));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 12px -4px rgb(0 0 0 / 0.45);
+}
+.dark .card-3d:hover, .dark .card-3d:focus-visible { border-color: rgb(129 140 248 / 0.55); }
+/* logos are drawn for white: keep their tile white in dark mode too */
+.dark .logo-tile { background-color: #fff; border-color: transparent; }

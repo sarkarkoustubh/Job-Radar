@@ -63,6 +63,31 @@ def load_directory() -> list[dict[str, Any]]:
     return json.loads(DIRECTORY_PATH.read_text(encoding="utf-8"))
 
 
+_names_cache: tuple[float, frozenset[str], dict[str, str]] = (0.0, frozenset(), {})
+
+
+def _directory_meta() -> tuple[frozenset[str], dict[str, str]]:
+    global _names_cache
+    mtime = DIRECTORY_PATH.stat().st_mtime
+    if _names_cache[0] != mtime:
+        rows = load_directory()
+        _names_cache = (mtime, frozenset(r["name"] for r in rows),
+                        {r["name"]: r["link_only"] for r in rows if r.get("link_only")})
+    return _names_cache[1], _names_cache[2]
+
+
+def directory_names() -> frozenset[str]:
+    """Names in the current directory. A built-in row whose name is no longer listed (a duplicate that was
+    removed) is hidden from the list rather than deleted: another copy of the app may still use it."""
+    return _directory_meta()[0]
+
+
+def link_only_reason(c: Company) -> str | None:
+    """Why a built-in company's careers site cannot be read automatically (it blocks automated tools, or needs
+    clicks or a sign-in to show its jobs). Such a company is offered as a link to its careers page instead."""
+    return _directory_meta()[1].get(c.name) if c.is_builtin else None
+
+
 def seed_directory(db: Session) -> int:
     """Add (or update) the built-in companies. Safe to run on every start.
 
@@ -131,6 +156,7 @@ def serialize_company(c: Company, selected: bool = False) -> dict[str, Any]:
         "statusMessage": c.status_message,
         "jobCount": c.job_count,
         "lastFetchedAt": c.last_fetched_at.isoformat() if c.last_fetched_at else None,
+        "linkOnly": link_only_reason(c),
     }
 
 
@@ -164,10 +190,11 @@ def set_selected_companies(db: Session, profile_id: int, company_ids: list[int])
 
 
 def search_directory(db: Session, q: str, limit: int = 40) -> list[Company]:
-    stmt = select(Company).order_by(Company.is_builtin.desc(), Company.name)
+    listed = or_(Company.is_builtin.is_(False), Company.name.in_(directory_names()))
+    stmt = select(Company).where(listed).order_by(Company.is_builtin.desc(), Company.name)
     q = q.strip()
     if q:
-        stmt = select(Company).where(func.lower(Company.name).contains(q.lower())).order_by(
+        stmt = select(Company).where(listed, func.lower(Company.name).contains(q.lower())).order_by(
             func.lower(Company.name).startswith(q.lower()).desc(), Company.name
         )
     return list(db.scalars(stmt.limit(limit)).all())
@@ -280,8 +307,15 @@ def _remember_detected_platform(db: Session, c: Company, result: FetchResult) ->
     """A careers page whose jobs turned out to come from a hiring platform is switched to that platform, so the
     next search reads the platform's feed directly (fast, complete) instead of rendering the page again."""
     detected = result.meta.get("detected")
-    if c.platform != "page" or not isinstance(detected, dict) or not result.items:
+    if c.platform != "page" or not result.items:
         return
+    if not isinstance(detected, dict):
+        # the jobs were on the page the careers page links to as its job list: read that page directly next time
+        list_page = result.meta.get("list_page")
+        if isinstance(list_page, str) and list_page.startswith("http"):
+            detected = {"platform": "page", "params": {"url": list_page}}
+        else:
+            return
     spec = SourceSpec(platform=str(detected.get("platform")), params={str(k): str(v) for k, v in (detected.get("params") or {}).items()})
     if spec.platform not in COMPANY_FETCHERS or db.scalar(select(Company.id).where(Company.source_key == spec.key)) is not None:
         return
@@ -322,6 +356,12 @@ def refresh_sources(
     """Fetch every company (and job board) whose cached jobs are out of date, in parallel."""
     now = utcnow()
     statuses: list[dict[str, Any]] = []
+    for c in companies:  # careers sites that cannot be read automatically: offered as links, never an error
+        reason = link_only_reason(c)
+        if reason:
+            statuses.append({"name": c.name, "companyId": c.id, "ok": True, "linkOnly": True, "message": reason,
+                             "careersUrl": c.careers_url, "jobCount": 0, "newJobs": 0, "refreshed": False})
+    companies = [c for c in companies if not link_only_reason(c)]
     due = [c for c in companies if needs_refresh(c, query, now, force)]
     # never-read companies first, then the longest-unread; the rest wait for the next search
     due.sort(key=lambda c: (c.last_fetched_at is not None, c.last_fetched_at or now))

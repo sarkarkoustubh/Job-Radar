@@ -1,4 +1,5 @@
-import { AlignJustify, CalendarClock, Clock, GraduationCap, Globe2, LayoutDashboard, LayoutGrid, LayoutList, MapPin } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AlignJustify, CalendarClock, Check, ChevronDown, Clock, GraduationCap, Globe2, LayoutDashboard, LayoutGrid, LayoutList, MapPin } from 'lucide-react'
 import type { JobSummary } from '../../types/api'
 import { CompanyLogo } from './CompanyLogo'
 import { matchTone, MatchRing } from './Match'
@@ -40,34 +41,68 @@ export function viewListClass(v: ViewMode): string {
   }
 }
 
-export function ViewSwitcher({ value, onChange }: { value: ViewMode; onChange: (v: ViewMode) => void }) {
+/** One "View" button that opens the choice of List, Grid, Tiles and Compact. */
+export function ViewMenu({ value, onChange }: { value: ViewMode; onChange: (v: ViewMode) => void }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const current = VIEWS.find((v) => v.id === value) ?? VIEWS[0]
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', close)
+    window.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      window.removeEventListener('keydown', key)
+    }
+  }, [open])
+
+  function pick(v: ViewMode) {
+    onChange(v)
+    setOpen(false)
+    try {
+      localStorage.setItem(STORAGE_KEY, v)
+    } catch {
+      /* ignore */
+    }
+  }
+
   return (
-    <div role="group" aria-label="How to show the jobs" className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-      {VIEWS.map((v) => {
-        const on = v.id === value
-        return (
-          <button
-            key={v.id}
-            type="button"
-            aria-pressed={on}
-            title={`${v.label} view`}
-            onClick={() => {
-              onChange(v.id)
-              try {
-                localStorage.setItem(STORAGE_KEY, v.id)
-              } catch {
-                /* ignore */
-              }
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-              on ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <v.icon className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">{v.label}</span>
-          </button>
-        )
-      })}
+    <div className="relative" ref={box}>
+      <button
+        type="button"
+        className="btn-secondary py-1.5 text-xs"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        title="How to show the jobs"
+      >
+        <current.icon className="h-3.5 w-3.5" />
+        View: {current.label}
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div role="menu" aria-label="How to show the jobs" className="card absolute right-0 z-30 mt-1 w-40 p-1">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={v.id === value}
+              onClick={() => pick(v.id)}
+              className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm ${
+                v.id === value ? 'bg-indigo-50 font-medium text-indigo-700' : 'text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <v.icon className="h-4 w-4" />
+              <span className="flex-1">{v.label}</span>
+              {v.id === value && <Check className="h-4 w-4" />}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -100,19 +135,22 @@ export function JobTile({ job, tile, onOpen }: { job: JobSummary; tile: boolean;
       type="button"
       onClick={onOpen}
       {...tiltProps}
-      className={`card-3d group flex h-full w-full flex-col rounded-xl p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
+      className={`card-3d group relative flex h-full w-full flex-col rounded-xl p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
         tile ? 'items-center text-center' : 'text-left'
       }`}
     >
       {tile ? (
         <>
-          <div className="card-3d-pop relative">
+          {m && (
+            <span
+              title="How well this job matches your profile"
+              className={`absolute right-3 top-3 rounded-full px-2 py-0.5 text-[11px] font-semibold ${matchTone(m.score).bg} ${matchTone(m.score).text}`}
+            >
+              {m.score}% match
+            </span>
+          )}
+          <div className="card-3d-pop">
             <CompanyLogo name={job.company} logoUrl={job.logoUrl} size="lg" />
-            {m && (
-              <span className={`absolute -bottom-2 -right-4 rounded-full px-1.5 py-0.5 text-[11px] font-semibold ring-2 ring-white ${matchTone(m.score).bg} ${matchTone(m.score).text}`}>
-                {m.score}%
-              </span>
-            )}
           </div>
           <h3 className="mt-3 line-clamp-2 text-sm font-semibold leading-snug text-slate-900 group-hover:text-indigo-700">{job.title}</h3>
           <p className="mt-0.5 line-clamp-1 text-xs font-medium text-slate-600">{job.company}</p>

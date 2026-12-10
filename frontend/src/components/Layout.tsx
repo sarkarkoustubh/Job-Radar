@@ -1,15 +1,123 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { Briefcase, Home, LogOut, PanelLeftClose, PanelLeftOpen, Radar, UserCheck, WifiOff } from 'lucide-react'
+import { Bell, Briefcase, Globe2, Home, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Radar, Settings, Sun, UserCheck, WifiOff } from 'lucide-react'
 import { api } from '../api/client'
 import { authEnabled, signOut, useSession } from '../auth'
 import { UserAvatar, userName } from './UserAvatar'
+import { useTheme } from '../theme'
+import { useAlertAction } from '../pageActions'
 
 const NAV_ITEMS = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/profile', label: 'My Profile', icon: UserCheck, end: false },
   { to: '/jobs', label: 'Find Jobs', icon: Briefcase, end: false },
+  { to: '/sites', label: 'More Job Sites', icon: Globe2, end: false },
 ]
+
+/** Light / dark switch for the sidebar. */
+function ThemeButton({ collapsed }: { collapsed: boolean }) {
+  const [theme, setTheme] = useTheme()
+  const dark = theme === 'dark'
+  const label = dark ? 'Light mode' : 'Dark mode'
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(dark ? 'light' : 'dark')}
+      className={`flex w-full items-center rounded-lg py-2 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800 ${
+        collapsed ? 'justify-center' : 'gap-3 px-3'
+      }`}
+      title={`Switch to ${label.toLowerCase()}`}
+      aria-label={`Switch to ${label.toLowerCase()}`}
+    >
+      {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+      {!collapsed && label}
+    </button>
+  )
+}
+
+/** Settings menu: alerts for the search on screen, and the look of the app. */
+function SettingsMenu({ collapsed }: { collapsed: boolean }) {
+  const [open, setOpen] = useState(false)
+  const [theme, setTheme] = useTheme()
+  const alert = useAlertAction()
+  const box = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', close)
+    window.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      window.removeEventListener('keydown', key)
+    }
+  }, [open])
+
+  const why = alert ? alert.unavailable : 'Run a search on Find Jobs first, then save it as an alert here.'
+  return (
+    <div className="relative" ref={box}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className={`flex w-full items-center rounded-lg py-2 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800 ${
+          collapsed ? 'justify-center' : 'gap-3 px-3'
+        } ${open ? 'bg-slate-100 text-slate-800' : ''}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title="Settings"
+      >
+        <Settings className="h-[18px] w-[18px]" />
+        {!collapsed && 'Settings'}
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="card absolute bottom-0 left-full z-50 ml-2 w-72 space-y-3 p-3 text-sm"
+        >
+          <div>
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Job alerts</p>
+            <button
+              type="button"
+              role="menuitem"
+              className="btn-secondary w-full justify-start py-1.5 text-xs"
+              disabled={!!why}
+              onClick={() => {
+                alert?.run()
+                setOpen(false)
+              }}
+            >
+              <Bell className="h-3.5 w-3.5" />
+              Get alerts for this search
+            </button>
+            <p className="mt-1 text-xs text-slate-500">
+              {why ?? 'Saves the search on screen and tells you when new jobs match it.'}
+            </p>
+          </div>
+          <div>
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Appearance</p>
+            <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200 p-0.5" role="group" aria-label="Appearance">
+              {(['light', 'dark'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={theme === t}
+                  onClick={() => setTheme(t)}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-md py-1 text-xs font-medium ${
+                    theme === t ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {t === 'light' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                  {t === 'light' ? 'Light' : 'Dark'}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 /** Fired by the jobs page when alerts change, so the badge updates at once. */
 export const ALERTS_CHANGED = 'job-alerts-changed'
@@ -186,6 +294,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </button>
             </div>
           )}
+          <SettingsMenu collapsed={collapsed} />
+          <ThemeButton collapsed={collapsed} />
           <button
             type="button"
             onClick={toggle}

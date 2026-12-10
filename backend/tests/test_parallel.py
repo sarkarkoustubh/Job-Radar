@@ -110,3 +110,36 @@ def test_slow_site_does_not_hold_up_the_search(db_session: Session, monkeypatch:
     slow = next(s for s in statuses if s["name"] == "Slow")
     assert slow["refreshed"] is False and "Search again" in slow["message"]
     assert service.needs_refresh(companies[1], Query(), service.utcnow())  # read again on the next search
+
+
+def test_logos_do_not_open_a_database_connection_each(db_session: Session, tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A page asks for dozens of logos at once: one query serves them all (the Supabase pooler has few connections)."""
+    from fastapi.testclient import TestClient
+
+    from app.api import jobs as jobs_api
+    from app.db import database
+    from app.main import app
+
+    ids = []
+    for i in range(20):
+        c = Company(name=f"Co{i}", source_key=f"greenhouse:co{i}", platform="greenhouse", params_json="{}", domain=f"co{i}.com")
+        db_session.add(c)
+        db_session.flush()
+        ids.append(c.id)
+    db_session.commit()
+    png = tmp_path / "logo.png"
+    png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    monkeypatch.setattr(jobs_api, "cached_logo", lambda domain: png if domain and domain != "co19.com" else None)
+    queued: list[str] = []
+    monkeypatch.setattr(jobs_api, "fetch_logo_later", lambda domain, name=None: queued.append(domain))
+    opened = []
+    real = database.SessionLocal
+    monkeypatch.setattr(database, "SessionLocal", lambda *a, **k: opened.append(1) or real(*a, **k))
+
+    with TestClient(app) as api:
+        opened.clear()  # startup work is not counted
+        codes = [api.get(f"/api/companies/{i}/logo").status_code for i in ids]
+        assert api.get("/api/companies/999999/logo").status_code == 404
+    assert codes == [200] * 19 + [404]  # co19.com has no logo on disk yet: answered at once,
+    assert queued == ["co19.com"]  # and downloaded in the background for next time
+    assert len(opened) <= 2  # one load, plus at most one reload for the unknown id

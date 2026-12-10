@@ -4,6 +4,7 @@ import { Layout } from './components/Layout'
 import { Welcome } from './pages/Welcome'
 import { ProfileFormPage } from './pages/ProfileFormPage'
 import { JobsPage } from './pages/JobsPage'
+import { JobSitesPage } from './pages/JobSitesPage'
 import { Login, SetNewPassword } from './pages/Login'
 import { AccountSetup } from './pages/AccountSetup'
 import { authEnabled, signOut, useSession } from './auth'
@@ -79,6 +80,7 @@ export function App() {
           <Route path="/" element={<Welcome />} />
           <Route path="/profile" element={<ProfileFormPage />} />
           <Route path="/jobs" element={<JobsPage />} />
+          <Route path="/sites" element={<JobSitesPage />} />
           <Route
             path="/profile/manual"
             element={

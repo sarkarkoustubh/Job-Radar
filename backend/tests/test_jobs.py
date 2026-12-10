@@ -6,6 +6,7 @@ No test touches the network: connectors get an httpx.MockTransport, and the serv
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable, Generator
 from datetime import date, timedelta
 from typing import Any
@@ -495,9 +496,15 @@ def test_logo_endpoint(api: TestClient, isolated_env: dict[str, Any], monkeypatc
     monkeypatch.setattr(logos, "find_logo", lambda client, domain, name=None: _png(64) if domain == "groww.in" else None)
     groww = api.get("/api/companies", params={"q": "groww"}).json()[0]
     assert groww["logoUrl"] == f"/api/companies/{groww['id']}/logo"
+    # not downloaded yet: answered at once (never holds up the page) and fetched in the background
+    assert api.get(groww["logoUrl"]).status_code == 404
+    saved = isolated_env["data_dir"] / "logos" / "groww.in.png"
+    for _ in range(100):
+        if saved.is_file():
+            break
+        time.sleep(0.05)
     resp = api.get(groww["logoUrl"])
     assert resp.status_code == 200 and resp.headers["content-type"] == "image/png"
-    assert (isolated_env["data_dir"] / "logos" / "groww.in.png").is_file()
     cred = api.get("/api/companies", params={"q": "cred"}).json()[0]
     assert api.get(cred["logoUrl"]).status_code == 404  # no icon: the UI shows initials
 

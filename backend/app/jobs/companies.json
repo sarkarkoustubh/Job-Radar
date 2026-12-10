@@ -3129,17 +3129,6 @@
   "hq": "Global"
  },
  {
-  "name": "State Bank of India",
-  "domain": "sbi.co.in",
-  "platform": "page",
-  "params": {
-   "url": "https://sbi.co.in/web/careers"
-  },
-  "careers_url": "https://sbi.co.in/web/careers",
-  "industry": "Banking / Finance",
-  "hq": "India"
- },
- {
   "name": "HDFC Bank",
   "domain": "hdfcbank.com",
   "platform": "page",
@@ -3268,17 +3257,6 @@
    "url": "https://www.bajajfinserv.in/careers"
   },
   "careers_url": "https://www.bajajfinserv.in/careers",
-  "industry": "Banking / Finance",
-  "hq": "India"
- },
- {
-  "name": "LIC",
-  "domain": "licindia.in",
-  "platform": "page",
-  "params": {
-   "url": "https://licindia.in/careers"
-  },
-  "careers_url": "https://licindia.in/careers",
   "industry": "Banking / Finance",
   "hq": "India"
  },
@@ -3662,9 +3640,9 @@
   "domain": "adityabirla.com",
   "platform": "page",
   "params": {
-   "url": "https://careers.adityabirla.com"
+   "url": "https://careers.adityabirla.com/job-search"
   },
-  "careers_url": "https://careers.adityabirla.com",
+  "careers_url": "https://careers.adityabirla.com/job-search",
   "industry": "Conglomerate / Manufacturing",
   "hq": "India"
  },
@@ -4462,17 +4440,6 @@
   "hq": "Global"
  },
  {
-  "name": "ONGC",
-  "domain": "ongcindia.com",
-  "platform": "page",
-  "params": {
-   "url": "https://ongcindia.com/web/eng/careers"
-  },
-  "careers_url": "https://ongcindia.com/web/eng/careers",
-  "industry": "Energy / Oil & Gas",
-  "hq": "India"
- },
- {
   "name": "Indian Oil",
   "domain": "iocl.com",
   "platform": "page",
@@ -4502,28 +4469,6 @@
    "url": "https://www.hindustanpetroleum.com/careers"
   },
   "careers_url": "https://www.hindustanpetroleum.com/careers",
-  "industry": "Energy / Oil & Gas",
-  "hq": "India"
- },
- {
-  "name": "NTPC",
-  "domain": "ntpc.co.in",
-  "platform": "page",
-  "params": {
-   "url": "https://careers.ntpc.co.in"
-  },
-  "careers_url": "https://careers.ntpc.co.in",
-  "industry": "Energy / Oil & Gas",
-  "hq": "India"
- },
- {
-  "name": "Coal India",
-  "domain": "coalindia.in",
-  "platform": "page",
-  "params": {
-   "url": "https://www.coalindia.in/career-cil/"
-  },
-  "careers_url": "https://www.coalindia.in/career-cil/",
   "industry": "Energy / Oil & Gas",
   "hq": "India"
  },
@@ -4673,17 +4618,6 @@
   "hq": "India"
  },
  {
-  "name": "ISRO",
-  "domain": "isro.gov.in",
-  "platform": "page",
-  "params": {
-   "url": "https://www.isro.gov.in/Careers.html"
-  },
-  "careers_url": "https://www.isro.gov.in/Careers.html",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
   "name": "DRDO",
   "domain": "drdo.gov.in",
   "platform": "page",
@@ -4691,28 +4625,6 @@
    "url": "https://www.drdo.gov.in/drdo/careers"
   },
   "careers_url": "https://www.drdo.gov.in/drdo/careers",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
-  "name": "BHEL",
-  "domain": "bhel.in",
-  "platform": "page",
-  "params": {
-   "url": "https://careers.bhel.in"
-  },
-  "careers_url": "https://careers.bhel.in",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
-  "name": "BEL",
-  "domain": "bel-india.in",
-  "platform": "page",
-  "params": {
-   "url": "https://bel-india.in/job-notifications/"
-  },
-  "careers_url": "https://bel-india.in/job-notifications/",
   "industry": "Government jobs",
   "hq": "India"
  },
@@ -4748,17 +4660,6 @@
   "careers_url": "https://www.ncs.gov.in",
   "industry": "Government jobs",
   "hq": "India"
- },
- {
-  "name": "United Nations",
-  "domain": "un.org",
-  "platform": "page",
-  "params": {
-   "url": "https://careers.un.org"
-  },
-  "careers_url": "https://careers.un.org",
-  "industry": "Government jobs",
-  "hq": "Global"
  },
  {
   "name": "World Bank",
@@ -6297,17 +6198,6 @@
   "hq": "India"
  },
  {
-  "name": "Adda247",
-  "domain": "adda247.com",
-  "platform": "page",
-  "params": {
-   "url": "https://www.adda247.com/careers"
-  },
-  "careers_url": "https://www.adda247.com/careers",
-  "industry": "Startup / Internet",
-  "hq": "India"
- },
- {
   "name": "Leap Scholar",
   "domain": "leapscholar.com",
   "platform": "page",
@@ -7100,17 +6990,6 @@
    "url": "https://karnatakabank.com/careers"
   },
   "careers_url": "https://karnatakabank.com/careers",
-  "industry": "Banking / Finance",
-  "hq": "India"
- },
- {
-  "name": "NABARD",
-  "domain": "nabard.org",
-  "platform": "page",
-  "params": {
-   "url": "https://www.nabard.org/careers.aspx"
-  },
-  "careers_url": "https://www.nabard.org/careers.aspx",
   "industry": "Banking / Finance",
   "hq": "India"
  },
@@ -8845,17 +8724,6 @@
   "hq": "India"
  },
  {
-  "name": "Power Grid",
-  "domain": "powergrid.in",
-  "platform": "page",
-  "params": {
-   "url": "https://www.powergrid.in/careers"
-  },
-  "careers_url": "https://www.powergrid.in/careers",
-  "industry": "Energy / Oil & Gas",
-  "hq": "India"
- },
- {
   "name": "NHPC",
   "domain": "nhpcindia.com",
   "platform": "page",
@@ -9597,17 +9465,6 @@
   "hq": "Global"
  },
  {
-  "name": "IBPS",
-  "domain": "ibps.in",
-  "platform": "page",
-  "params": {
-   "url": "https://www.ibps.in"
-  },
-  "careers_url": "https://www.ibps.in",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
   "name": "Indian Army",
   "domain": "joinindianarmy.nic.in",
   "platform": "page",
@@ -9637,17 +9494,6 @@
    "url": "https://afcat.cdac.in"
   },
   "careers_url": "https://afcat.cdac.in",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
-  "name": "BARC",
-  "domain": "barc.gov.in",
-  "platform": "page",
-  "params": {
-   "url": "https://www.barc.gov.in/careers/"
-  },
-  "careers_url": "https://www.barc.gov.in/careers/",
   "industry": "Government jobs",
   "hq": "India"
  },
@@ -9740,17 +9586,6 @@
   "hq": "India"
  },
  {
-  "name": "Rajasthan PSC",
-  "domain": "rajasthan.gov.in",
-  "platform": "page",
-  "params": {
-   "url": "https://rpsc.rajasthan.gov.in"
-  },
-  "careers_url": "https://rpsc.rajasthan.gov.in",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
   "name": "Railway Recruitment Board (RRB)",
   "domain": "rrbcdg.gov.in",
   "platform": "page",
@@ -9769,17 +9604,6 @@
    "url": "https://www.rrcb.gov.in"
   },
   "careers_url": "https://www.rrcb.gov.in",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
-  "name": "National Testing Agency (NTA)",
-  "domain": "nta.ac.in",
-  "platform": "page",
-  "params": {
-   "url": "https://nta.ac.in"
-  },
-  "careers_url": "https://nta.ac.in",
   "industry": "Government jobs",
   "hq": "India"
  },
@@ -9894,17 +9718,6 @@
   "hq": "India"
  },
  {
-  "name": "ESIC",
-  "domain": "esic.gov.in",
-  "platform": "page",
-  "params": {
-   "url": "https://www.esic.gov.in/recruitments"
-  },
-  "careers_url": "https://www.esic.gov.in/recruitments",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
   "name": "Food Corporation of India (FCI)",
   "domain": "fci.gov.in",
   "platform": "page",
@@ -9927,17 +9740,6 @@
   "hq": "India"
  },
  {
-  "name": "AIIMS New Delhi",
-  "domain": "aiims.edu",
-  "platform": "page",
-  "params": {
-   "url": "https://www.aiims.edu/index.php/en/notices/recruitment"
-  },
-  "careers_url": "https://www.aiims.edu/index.php/en/notices/recruitment",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
   "name": "ICMR",
   "domain": "icmr.gov.in",
   "platform": "page",
@@ -9949,17 +9751,6 @@
   "hq": "India"
  },
  {
-  "name": "CSIR",
-  "domain": "csir.res.in",
-  "platform": "page",
-  "params": {
-   "url": "https://www.csir.res.in/en/career-opportunities"
-  },
-  "careers_url": "https://www.csir.res.in/en/career-opportunities",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
   "name": "ICAR",
   "domain": "icar.org.in",
   "platform": "page",
@@ -9967,17 +9758,6 @@
    "url": "https://icar.org.in/recruitment"
   },
   "careers_url": "https://icar.org.in/recruitment",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
-  "name": "Kendriya Vidyalaya Sangathan",
-  "domain": "kvsangathan.nic.in",
-  "platform": "page",
-  "params": {
-   "url": "https://kvsangathan.nic.in"
-  },
-  "careers_url": "https://kvsangathan.nic.in",
   "industry": "Government jobs",
   "hq": "India"
  },
@@ -10213,28 +9993,6 @@
   "hq": "India"
  },
  {
-  "name": "UPPSC",
-  "domain": "up.nic.in",
-  "platform": "page",
-  "params": {
-   "url": "https://uppsc.up.nic.in"
-  },
-  "careers_url": "https://uppsc.up.nic.in",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
-  "name": "BPSC",
-  "domain": "bih.nic.in",
-  "platform": "page",
-  "params": {
-   "url": "https://www.bpsc.bih.nic.in"
-  },
-  "careers_url": "https://www.bpsc.bih.nic.in",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
   "name": "MPSC (Maharashtra)",
   "domain": "mpsc.gov.in",
   "platform": "page",
@@ -10301,17 +10059,6 @@
   "hq": "India"
  },
  {
-  "name": "GPSC (Gujarat)",
-  "domain": "gujarat.gov.in",
-  "platform": "page",
-  "params": {
-   "url": "https://gpsc.gujarat.gov.in"
-  },
-  "careers_url": "https://gpsc.gujarat.gov.in",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
   "name": "HPSC (Haryana)",
   "domain": "hpsc.gov.in",
   "platform": "page",
@@ -10330,39 +10077,6 @@
    "url": "https://www.opsc.gov.in"
   },
   "careers_url": "https://www.opsc.gov.in",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
-  "name": "MPPSC (Madhya Pradesh)",
-  "domain": "mp.gov.in",
-  "platform": "page",
-  "params": {
-   "url": "https://mppsc.mp.gov.in"
-  },
-  "careers_url": "https://mppsc.mp.gov.in",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
-  "name": "Punjab PSC",
-  "domain": "ppsc.gov.in",
-  "platform": "page",
-  "params": {
-   "url": "https://ppsc.gov.in"
-  },
-  "careers_url": "https://ppsc.gov.in",
-  "industry": "Government jobs",
-  "hq": "India"
- },
- {
-  "name": "JPSC (Jharkhand)",
-  "domain": "jpsc.gov.in",
-  "platform": "page",
-  "params": {
-   "url": "https://www.jpsc.gov.in"
-  },
-  "careers_url": "https://www.jpsc.gov.in",
   "industry": "Government jobs",
   "hq": "India"
  },
