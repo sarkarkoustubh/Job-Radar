@@ -14,10 +14,34 @@ UI: `frontend/src/pages/JobsPage.tsx`.
 
 ## How it works
 
-1. The user picks companies: from the built-in directory (`companies.json`, about 1,850 entries: 120 checked
-   against their live feed, the rest imported from `Company Career Pages.xlsx` as careers pages) or by pasting any careers page link.
+1. The user picks companies: from the built-in directory (`companies.json`) or by pasting any careers page link.
+   In December 2026 every entry (then 1,827) was read live and only the working ones were kept (about 490).
+   Broken ones were repaired where possible: a current careers link found on the organisation's own site, the
+   notice-board reader for government sites, or the hiring platform (Workday, Greenhouse, ...) a careers page
+   links to, read directly. Entries that could not be read were removed: a dead link, a site that blocks
+   automated reading or answers only with JavaScript, no job adverts, or no answer. `companies_recheck.json` holds
+   478 careers pages that could only be checked with the AI reader, whose free quota ran out during the check;
+   re-check them and move the working ones back. A built-in source the directory no longer lists is marked
+   `retired` in the database (`seed_directory`): hidden from every list and never searched, while its saved jobs
+   and users' selections stay; listing it again brings it back, and pasting its link adds it as the user's own.
+   A temporary failure (the site busy or slow, the connection dropped, the page reader unavailable) does not
+   mark a working source as broken: it keeps its status and is tried again after the 15-minute pause. Only a
+   real failure (dead link, blocked, no jobs) shows the warning.
 2. A search refreshes the chosen companies whose cached jobs are out of date, in parallel, then searches
    the stored jobs (keywords in title/department/description, location with city aliases, remote).
+   The Jobs page searches with `background: true`: the answer comes at once with the jobs saved so far, while
+   the due sources are read in a background thread (`start_background_refresh`); each source's jobs are saved
+   as soon as it answers. The page searches again every 1.5 s while `reading.active`, so the list grows source
+   by source, with a progress bar ("Reading sources: X of Y done"). A failed poll is retried with a longer
+   pause (at most 8 in a row). Alerts still read their sources first (`background: false`).
+   With the database on another machine (Supabase over a slow link: about 150 KB/s was measured), a search
+   does not download job descriptions (about 17 MB for 2,300 jobs). The search reads each job without its text,
+   plus whether it has one. The texts this server saved or read before are kept in memory (`_descriptions`,
+   kept current by ORM events), and match scores are kept per job (`_fits`). A text is fetched only when a
+   job's features must be worked out or the job checked; the jobs shown get a 400-character snippet. Texts
+   not yet in memory are fetched in the background after the reading ends, and their scores are then worked
+   out again. Saving compares descriptions by the MD5 that Postgres computes, and the stale-job and checker
+   queries read only the columns they need. With SQLite (and in tests) everything is read as before.
 3. Opening a job loads its full description; for platforms whose list has no description
    (SmartRecruiters, Workday, careers pages) it is fetched the first time and saved.
 

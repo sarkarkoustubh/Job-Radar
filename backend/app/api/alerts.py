@@ -149,7 +149,7 @@ def check_all_alerts() -> int:
         for alert in db.scalars(select(SavedSearch)).all():
             try:
                 payload = SearchPayload.model_validate({**alert.search, "limit": 1})
-                search_jobs(db, alert.profile_id, **search_kwargs(payload))
+                search_jobs(db, alert.profile_id, **search_kwargs(payload) | {"background": False})  # read now, then count
                 alert.last_checked_at = utcnow()
                 db.commit()
                 checked += 1

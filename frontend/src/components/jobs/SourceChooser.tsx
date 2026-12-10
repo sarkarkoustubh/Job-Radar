@@ -4,7 +4,7 @@ import { AlertTriangle, Building2, CalendarRange, Check, ChevronDown, ExternalLi
 import { api, ApiError } from '../../api/client'
 import type { Company } from '../../types/api'
 import { CompanyLogo } from './CompanyLogo'
-import { DaysSlider } from './Filters'
+import { FilterButton } from './Filters'
 import { tiltProps } from './tilt'
 
 const SECTIONS: { kind: Company['kind']; title: string; hint: string; icon: typeof Landmark }[] = [
@@ -75,20 +75,13 @@ const MODES: {
   },
 ]
 
-const RANGES = [
-  { days: 7, label: 'Last 7 days' },
-  { days: 14, label: '2 weeks' },
-  { days: 30, label: '30 days' },
-  { days: 60, label: '2 months' },
-  { days: 90, label: '3 months' },
-]
-
 /** Step 1: the user picks HOW to look (four simple choices), then ticks the sources. Nothing is searched before that. */
 export function SourceChooser({
   directory,
   picked,
   onChange,
-  initialDays,
+  filterCount,
+  onOpenFilters,
   profileReady,
   eligibleOnly,
   onEligibleOnly,
@@ -98,16 +91,16 @@ export function SourceChooser({
   directory: Company[] | null
   picked: Set<number>
   onChange: (next: Set<number>) => void
-  initialDays: number
+  filterCount: number
+  onOpenFilters: () => void
   profileReady: boolean
   eligibleOnly: boolean
   onEligibleOnly: (on: boolean) => void
-  onFind: (days: number) => void
+  onFind: () => void
   onCustomAdded: (c: Company) => void
 }) {
   const [mode, setMode] = useState<Mode>('both')
   const [chosen, setChosen] = useState(false) // no option is selected until the user clicks one
-  const [days, setDays] = useState(initialDays)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false) // the long list stays hidden until the user opens it or types a search
   const current = MODES.find((m) => m.id === mode)!
@@ -286,33 +279,18 @@ export function SourceChooser({
             Nothing found. Try another name, or add a company with its careers page link under “My own websites”.
           </p>
         ) : (
-          <div className={`grid gap-x-8 gap-y-6 ${COLS[Math.min(columns.length, 3)]}`}>
+          <div className="flex flex-col gap-7">
             {columns.map(({ s, list }) => (
-              <SourceColumn key={s.kind} title={s.kind === 'government' ? 'Government jobs' : s.title} list={list} picked={picked} setMany={setMany} wide={columns.length === 1} />
+              <SourceColumn key={s.kind} title={s.kind === 'government' ? 'Government jobs' : s.title} list={list} picked={picked} setMany={setMany} wide />
             ))}
           </div>
         )}
       </div>
 
       <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-4 lg:flex-row lg:items-center">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-            <CalendarRange className="h-4 w-4 text-indigo-600" />
-            2 · How far back?
-          </span>
-          {RANGES.map((r) => (
-            <button
-              key={r.days}
-              type="button"
-              aria-pressed={days === r.days}
-              onClick={() => setDays(r.days)}
-              className={`rounded-full border px-3 py-1 text-sm transition-colors ${
-                days === r.days ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-3">
+          <FilterButton count={filterCount} onClick={onOpenFilters} />
+          <span className="text-sm text-slate-600">Feel messed up? Just filtering it out.</span>
         </div>
         <div className="flex items-center gap-3 lg:ml-auto">
           <span className="text-sm text-slate-600">
@@ -326,7 +304,7 @@ export function SourceChooser({
               : 'Tick at least one source'
             )}
           </span>
-          <button type="button" className="btn-accent" disabled={!pickedHere && !eligibleOnly} onClick={() => onFind(days)}>
+          <button type="button" className="btn-accent" disabled={!pickedHere && !eligibleOnly} onClick={onFind}>
             <Search className="h-4 w-4" />
             Find jobs
           </button>
@@ -335,8 +313,6 @@ export function SourceChooser({
     </div>
   )
 }
-
-const COLS: Record<number, string> = { 1: 'grid-cols-1', 2: 'md:grid-cols-2', 3: 'md:grid-cols-2 xl:grid-cols-3' }
 
 /** One column of the source list: a small heading with its own tick-all, then plain rows. */
 const NAMES_UP_TO = 6 // with more picked than this, the strip shows logos only (names on hover)
@@ -431,7 +407,7 @@ function SourceColumn({
           {groups.length > 1 && (
             <div className="sticky top-0 z-10 -mx-1 mb-1.5 bg-white/95 px-1 py-0.5 text-xs font-bold text-indigo-600 backdrop-blur">{letter}</div>
           )}
-          <ul className={`grid gap-1.5 ${wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'}`}>
+          <ul className={`grid gap-1.5 ${wide ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'grid-cols-1'}`}>
             {items.map((c) => {
               const on = picked.has(c.id)
               return (
@@ -526,62 +502,6 @@ export function SourceSummary({
         <Pencil className="h-3.5 w-3.5" />
         Change sources
       </button>
-    </div>
-  )
-}
-
-/** Step 2: how far back to look, from N days ago to today. */
-export function TimeRangeDialog({
-  open,
-  initialDays,
-  sourceCount,
-  onClose,
-  onConfirm,
-}: {
-  open: boolean
-  initialDays: number
-  sourceCount: number
-  onClose: () => void
-  onConfirm: (days: number) => void
-}) {
-  const [days, setDays] = useState(initialDays)
-  useEffect(() => {
-    if (open) setDays(initialDays)
-  }, [open, initialDays])
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
-  if (!open) return null
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Time range" className="card w-full max-w-lg p-6" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">How far back?</h2>
-            <p className="mt-0.5 text-sm text-slate-600">
-              Show jobs advertised from this many days ago until today, from {sourceCount} {sourceCount === 1 ? 'source' : 'sources'}.
-            </p>
-          </div>
-          <button type="button" className="btn-ghost px-2" onClick={onClose} aria-label="Close">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="mt-5">
-          <DaysSlider value={days} onChange={setDays} />
-        </div>
-        <div className="mt-6 flex justify-end gap-2">
-          <button type="button" className="btn-secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="btn-accent" onClick={() => onConfirm(days)}>
-            <Search className="h-4 w-4" />
-            Find jobs
-          </button>
-        </div>
-      </div>
     </div>
   )
 }

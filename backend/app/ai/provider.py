@@ -14,6 +14,8 @@ from app.config import DEFAULT_GEMINI_MODEL, settings
 
 logger = logging.getLogger(__name__)
 
+# tried when the main model is busy or withdrawn (free tier too); GEMINI_BACKUP_MODEL overrides it, "" turns it off
+DEFAULT_GEMINI_BACKUP_MODEL = "gemini-3.5-flash-lite"
 GEMINI_PAUSE_SECONDS = 60  # after a failed Gemini call (often "busy"), go straight to the fallback for a while
 _gemini_paused_until: float = 0.0
 
@@ -103,7 +105,19 @@ class AIProvider:
             or getattr(settings, "gemini_model", "")
             or DEFAULT_GEMINI_MODEL
         )
+        backup = os.environ.get("GEMINI_BACKUP_MODEL", DEFAULT_GEMINI_BACKUP_MODEL).strip()
+        self.backup_model: str | None = backup if backup and backup != self.model else None
         self._client: Any | None = None
+
+    def _generate(self, client: Any, contents: Any, config: Any) -> Any:
+        """generate_content on the main model; when it is busy or gone, once more on the backup model."""
+        try:
+            return client.models.generate_content(model=self.model, contents=contents, config=config)
+        except Exception as exc:
+            if not self.backup_model:
+                raise
+            logger.warning("Gemini model %s failed (%s); trying %s.", self.model, exc, self.backup_model)
+            return client.models.generate_content(model=self.backup_model, contents=contents, config=config)
 
     @property
     def gemini_configured(self) -> bool:
@@ -193,11 +207,7 @@ class AIProvider:
             if attachments:
                 contents = [genai_types.Part.from_bytes(data=data, mime_type=mime) for data, mime in attachments]
                 contents.append(prompt)
-            response = client.models.generate_content(
-                model=self.model,
-                contents=contents,
-                config=config,
-            )
+            response = self._generate(client, contents, config)
 
             parsed = getattr(response, "parsed", None)
             if parsed is not None:
@@ -241,11 +251,7 @@ class AIProvider:
             if system_instruction:
                 cfg_kwargs["system_instruction"] = system_instruction
             config = genai_types.GenerateContentConfig(**cfg_kwargs)
-            response = client.models.generate_content(
-                model=self.model,
-                contents=prompt,
-                config=config,
-            )
+            response = self._generate(client, prompt, config)
             raw_text = getattr(response, "text", None) or ""
             return raw_text.strip() or None
         except Exception as exc:
@@ -273,11 +279,7 @@ class AIProvider:
         try:
             part = genai_types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
             config = genai_types.GenerateContentConfig(temperature=0.0)
-            response = client.models.generate_content(
-                model=self.model,
-                contents=[part, ocr_prompt],
-                config=config,
-            )
+            response = self._generate(client, [part, ocr_prompt], config)
             text = getattr(response, "text", None) or ""
             return text.strip() or None
         except Exception as exc:

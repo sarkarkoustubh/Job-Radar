@@ -245,6 +245,33 @@ _NOT_TITLE = re.compile(r"^(apply|apply now|apply here|quick apply|view|read mor
                         r"home|careers?|jobs?|next|previous|load more|explore|view all|view job|view more|view details|details|show more|share|save|\d+)$", re.I)
 
 
+# link texts and headings that are not a job's title (buttons, "see more", documents, page headings)
+_GENERIC_TITLE = re.compile(
+    r"^(apply( now| here| online| today)?|quick apply|view( and apply)?( job| jobs| details| more| all)?|read more|learn more|"
+    r"know more|see (all|details|more)|more( details| info)?|details|click here|download|share|save|"
+    r"careers?( at .+)?|jobs?( at .+)?|(current |latest |all )?(job )?(openings|opportunities|vacancies)|open (positions|roles)|"
+    r"multiple (positions|openings|vacancies)( available)?|join (us|our team)|work with us|"
+    r"और देखें|अधिक (पढ़ें|जानें|देखें)|यहाँ क्लिक करें|डाउनलोड)[\s.!:>»→-]*$|^transcript\b|\((pdf|doc|docx)\b[^)]*\)\s*$",
+    re.I,
+)
+
+
+def real_jobs(items: list[JobItem]) -> list[JobItem]:
+    """Drop entries whose title is a button, a "see more" link, a document or a heading, and repeats."""
+    seen: set[tuple[str, str]] = set()
+    out: list[JobItem] = []
+    for it in items:
+        title = re.sub(r"\s+", " ", it.title).strip()
+        if len(title) < 3 or _GENERIC_TITLE.search(title):
+            continue
+        key = (title.lower(), (it.url or "").split("#")[0].rstrip("/"))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(it)
+    return out
+
+
 def jobs_from_links(links: list[tuple[str, str]], page_url: str, company: str) -> list[JobItem]:
     """Job links on a page whose list was drawn by JavaScript: links that look like a single job's page, with
     the link text as the title. Needs at least 3 distinct jobs, so a stray link is not taken for a job list."""
@@ -314,9 +341,11 @@ def _read_html(html: str, final_url: str, company: str, *, rendered: bool) -> tu
     text = html_to_text(html)
     ai_items = jobs_from_ai(text, parser.links, final_url, company) if len(text) > 200 else None
     if ai_items:
-        return ai_items, "ai", True
+        ai_items = real_jobs(ai_items)
+        if ai_items:
+            return ai_items, "ai", True
     titled = [(first or label, href) for (label, href), first in zip(parser.links, parser.link_firsts)]
-    link_items = jobs_from_links(titled, final_url, company)
+    link_items = real_jobs(jobs_from_links(titled, final_url, company))
     if link_items:
         return link_items, "links", True
     return [], ("ai-none" if ai_items is None else "ai-empty") if len(text) >= 500 else "js", len(text) >= 500

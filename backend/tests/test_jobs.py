@@ -582,3 +582,73 @@ def test_logo_from_wikidata_needs_matching_website(monkeypatch: pytest.MonkeyPat
 
     assert _wikidata_logo(client_for(handler), "Acme (India)", "unrelated.example") is None  # no entry has this website
     assert _wikidata_logo(client_for(handler), "Acme (India)", "acme.example") is not None
+
+
+def test_background_search_answers_at_once_and_the_list_grows(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The search answers before the sites do; each site's jobs show up as soon as that site has answered."""
+    import threading
+    import time as _time
+
+    gate = threading.Event()
+
+    def fake_fetch(platform: str, params: dict[str, str], query: Query) -> FetchResult:
+        if params["name"] == "Accenture":
+            gate.wait(10)  # a slow site
+            return FetchResult(items=[_item("workday", "acc:1", "Data Engineer")], complete=True)
+        return FetchResult(items=[_item("greenhouse", "groww:1", "Python Engineer")], complete=True)
+
+    monkeypatch.setattr(service, "_run_company_fetch", fake_fetch)
+    ids = [_company_id(api, "Groww"), _company_id(api, "Accenture")]
+    api.post("/api/companies/selected", json={"companyIds": ids})
+
+    res = api.post("/api/jobs/search", json={"background": True}).json()
+    assert res["reading"]["total"] == 2 and res["reading"]["active"]
+    for _ in range(100):  # the quick site's jobs appear while the slow one is still being read
+        res = api.post("/api/jobs/search", json={"background": True}).json()
+        if res["total"] == 1:
+            break
+        _time.sleep(0.05)
+    assert [j["title"] for j in res["jobs"]] == ["Python Engineer"] and res["reading"]["active"]
+    assert res["reading"]["pending"] == ["Accenture"]
+    gate.set()
+    for _ in range(100):
+        res = api.post("/api/jobs/search", json={"background": True}).json()
+        if not res["reading"]["active"]:
+            break
+        _time.sleep(0.05)
+    assert sorted(j["title"] for j in res["jobs"]) == ["Data Engineer", "Python Engineer"]
+    assert res["reading"]["active"] is False and res["reading"]["pending"] == []
+
+
+def test_search_keeps_descriptions_in_memory_and_sees_changes(api: TestClient, monkeypatch: pytest.MonkeyPatch,
+                                                              isolated_env: dict[str, Any]) -> None:
+    """On a remote database the descriptions are read once; a changed description is still seen."""
+    monkeypatch.setattr(service, "USE_DESCRIPTION_CACHE", True)
+    monkeypatch.setattr(service, "_descriptions", {})
+    monkeypatch.setattr(service, "_fits", {})
+    desc = {"text": "Build data pipelines in Python and SQL."}
+
+    def fake_fetch(platform: str, params: dict[str, str], query: Query) -> FetchResult:
+        return FetchResult(items=[_item("greenhouse", "groww:1", "Data Engineer", description=desc["text"])], complete=True)
+
+    monkeypatch.setattr(service, "_run_company_fetch", fake_fetch)
+    api.post("/api/companies/selected", json={"companyIds": [_company_id(api, "Groww")]})
+    res = api.post("/api/jobs/search", json={"refresh": True}).json()
+    assert res["jobs"][0]["snippet"].startswith("Build data pipelines")
+    assert len(service._descriptions) == 1
+
+    desc["text"] = "Design dashboards for the sales team."
+    res = api.post("/api/jobs/search", json={"refresh": True}).json()
+    assert res["jobs"][0]["snippet"].startswith("Design dashboards")
+    with isolated_env["SessionLocal"]() as db:  # the saved text changed too
+        assert db.scalars(select(JobPosting.description)).one().startswith("Design dashboards")
+
+    # a server just started knows no texts: the page still gets its snippet, and the text is fetched in the background
+    service._descriptions.clear()
+    res = api.post("/api/jobs/search", json={}).json()
+    assert res["jobs"][0]["snippet"].startswith("Design dashboards")
+    for _ in range(100):
+        if service._descriptions and not service._warming.locked():
+            break
+        time.sleep(0.05)
+    assert list(service._descriptions.values()) == [desc["text"]]

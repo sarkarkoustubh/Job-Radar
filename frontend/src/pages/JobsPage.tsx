@@ -13,11 +13,13 @@ import { MatchRing } from '../components/jobs/Match'
 import { activeFilterCount, AppliedFilters, DEFAULT_FILTERS, FilterButton, FilterDialog, type JobFilters } from '../components/jobs/Filters'
 import { EligibilityPill, VerifyBadge } from '../components/jobs/Official'
 import { setAlertAction } from '../pageActions'
-import { SourceChooser, SourceSummary, TimeRangeDialog } from '../components/jobs/SourceChooser'
+import { SourceChooser, SourceSummary } from '../components/jobs/SourceChooser'
 import { loadSearch, saveSearch, searchKey } from '../searchCache'
 
 const POLL_MS = 8000
+const READ_POLL_MS = 1500 // while sources are still being read: new jobs join the list this often
 const MAX_POLLS = 45 // about six minutes of checking official websites in the background
+const MAX_POLL_FAILURES = 8 // then stop until the next search
 const PAGE_SIZE = 30
 const DEFAULT_DAYS = 30
 function savedAgo(t: number): string {
@@ -65,7 +67,6 @@ export function JobsPage() {
   const [directory, setDirectory] = useState<Company[] | null>(null)
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [chooserOpen, setChooserOpen] = useState(true)
-  const [timeOpen, setTimeOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [jobBoards, setJobBoards] = useState(false)
   const [profileReady, setProfileReady] = useState(false)
@@ -74,7 +75,7 @@ export function JobsPage() {
 
   const [keywords, setKeywords] = useState('')
   const [location, setLocation] = useState('')
-  const [filters, setFilters] = useState<JobFilters>(DEFAULT_FILTERS)
+  const [filters, setFilters] = useState<JobFilters>({ ...DEFAULT_FILTERS, postedWithinDays: DEFAULT_DAYS })
   const [result, setResult] = useState<JobSearchResponse | null>(null)
   const [searching, setSearching] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -85,9 +86,12 @@ export function JobsPage() {
   const [alertNote, setAlertNote] = useState<string | null>(null)
   const searchId = useRef(0)
   const polls = useRef(0)
+  const pollFailures = useRef(0) // polls in a row that got no answer
+  const [pollRetry, setPollRetry] = useState(0) // bumped to try a failed poll again
   // when the list on screen is a saved one from this browser (shown while the server checks for new jobs)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const sources = useRef<number[]>([]) // the sources the current search reads, for the saved-search key
+  const lastKey = useRef<string | null>(null) // the saved-search key of the search on screen
 
   const request = useCallback(
     (f: JobFilters, extra: SearchOpts = {}): JobSearchRequest => ({
@@ -115,6 +119,7 @@ export function JobsPage() {
       limit: PAGE_SIZE,
       offset: extra.offset ?? 0,
       refresh: extra.refresh,
+      background: true, // the list shows each source's jobs as soon as that source has answered
     }),
     [keywords, location, activeAlert],
   )
@@ -123,11 +128,13 @@ export function JobsPage() {
     async (f: JobFilters = filters, opts: SearchOpts = {}) => {
       const id = ++searchId.current
       polls.current = 0
+      pollFailures.current = 0
       setSearching(true)
       setError(null)
       setSavedAt(null)
       const req = request(f, opts)
       const key = await searchKey(req, sources.current).catch(() => null)
+      lastKey.current = key
       // a search run before: show the saved list at once (unless the user asked to read the sites again)
       if (key && !opts.refresh) {
         const saved = await loadSearch(key).catch(() => null)
@@ -173,35 +180,41 @@ export function JobsPage() {
   // jobs found on third-party sites are checked on the official website in the background: refresh the
   // list quietly while that is going on, so confirmed jobs appear as they are found
   useEffect(() => {
-    if (!result || result.checking.pending === 0 || searching || loadingMore || polls.current >= MAX_POLLS) return
+    const reading = !!result?.reading?.active
+    if (!result || searching || loadingMore) return
+    if (!reading && (result.checking.pending === 0 || polls.current >= MAX_POLLS)) return
+    if (pollFailures.current >= MAX_POLL_FAILURES) return
     const id = searchId.current
     const t = window.setTimeout(async () => {
-      polls.current += 1
+      if (!reading) polls.current += 1
       try {
         const res = await api.searchJobs({
           ...request(filters, { offset: 0 }),
           limit: Math.max(PAGE_SIZE, result.jobs.length),
           refresh: false,
         })
-        if (id === searchId.current) setResult(res)
+        pollFailures.current = 0
+        if (id === searchId.current) {
+          setResult(res)
+          // the finished list is the one kept in this browser for next time
+          if (reading && !res.reading?.active && lastKey.current) void saveSearch(lastKey.current, res)
+        }
       } catch {
-        /* the next poll tries again */
+        // no answer this time (the connection dropped, the server is busy): try again a little later
+        pollFailures.current += 1
+        if (id === searchId.current) setPollRetry((n) => n + 1)
       }
-    }, POLL_MS)
+    }, (reading ? READ_POLL_MS : POLL_MS) * (1 + pollFailures.current))
     return () => window.clearTimeout(t)
-  }, [result, searching, loadingMore, filters, request])
+  }, [result, searching, loadingMore, filters, request, pollRetry])
 
   /** Step 2 done: save the ticked sources, then search them over the chosen time range. */
-  async function startSearch(days: number) {
-    setTimeOpen(false)
+  async function startSearch() {
     setChooserOpen(false)
     setActiveAlert(null)
     // "only jobs I can apply for": checked against the profile, the ones that do not fit are left out
     const next: JobFilters = {
       ...filters,
-      postedWithinDays: days,
-      postedFrom: null,
-      postedTo: null,
       eligibility: eligibleOnly ? 'possible' : null,
       hideNotEligible: eligibleOnly,
       sort: eligibleOnly ? 'match' : filters.sort,
@@ -223,6 +236,12 @@ export function JobsPage() {
   function changeFilters(f: JobFilters) {
     setFilters(f)
     runSearch(f)
+  }
+
+  /** Before the first search the filters are only remembered; the search itself starts with "Find jobs". */
+  function saveFilters(f: JobFilters) {
+    if (started) changeFilters(f)
+    else setFilters(f)
   }
 
   /** How many jobs a set of filters would show; the Filters window shows it on its button. */
@@ -316,7 +335,7 @@ export function JobsPage() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight text-slate-900">Find jobs</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Pick where to look and how far back. Every job is checked against its official advertisement and your profile.
+          Pick where to look, and narrow it with Filters if you like. Every job is checked against its official advertisement and your profile.
         </p>
       </div>
 
@@ -325,7 +344,8 @@ export function JobsPage() {
           directory={directory}
           picked={picked}
           onChange={setPicked}
-          initialDays={filters.postedWithinDays ?? DEFAULT_DAYS}
+          filterCount={activeFilterCount(filters)}
+          onOpenFilters={() => setFiltersOpen(true)}
           profileReady={profileReady}
           eligibleOnly={eligibleOnly}
           onEligibleOnly={setEligibleOnly}
@@ -342,7 +362,7 @@ export function JobsPage() {
             picked={picked}
             days={filters.postedWithinDays}
             onChangeSources={() => setChooserOpen(true)}
-            onChangeDays={() => setTimeOpen(true)}
+            onChangeDays={() => setFiltersOpen(true)}
           />
           <form
             onSubmit={(e) => {
@@ -494,6 +514,22 @@ export function JobsPage() {
 
           <AppliedFilters filters={filters} facets={result.facets} onChange={changeFilters} />
 
+          {result.reading?.active && (
+            <div className="flex items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm text-slate-700">
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600" />
+              <span className="flex-1">
+                Reading sources: {result.reading.done} of {result.reading.total} done. New jobs join the list as each one answers
+                {result.reading.pending.length > 0 && <span className="text-slate-500"> (now: {result.reading.pending.join(', ')})</span>}.
+              </span>
+              <span className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-indigo-100">
+                <span
+                  className="block h-full rounded-full bg-indigo-500 transition-all"
+                  style={{ width: `${Math.round((100 * result.reading.done) / Math.max(1, result.reading.total))}%` }}
+                />
+              </span>
+            </div>
+          )}
+
           {pending > 0 && (
             <div className="flex items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm text-slate-700">
               <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600" />
@@ -553,7 +589,9 @@ export function JobsPage() {
 
           {result.jobs.length === 0 ? (
             <div className="card p-8 text-center text-sm text-slate-600">
-              {activeAlert
+              {result.reading?.active
+                ? 'Looking through your sources… jobs appear here as soon as each source answers.'
+                : activeAlert
                 ? 'No new jobs for this alert yet. We check again every hour while Job Radar is open.'
                 : pending > 0 && filters.verification === 'verified'
                   ? 'No confirmed jobs yet. The jobs found are still being checked on the official websites.'
@@ -603,13 +641,6 @@ export function JobsPage() {
       )}
 
 
-      <TimeRangeDialog
-        open={timeOpen}
-        initialDays={filters.postedWithinDays ?? DEFAULT_DAYS}
-        sourceCount={picked.size}
-        onClose={() => setTimeOpen(false)}
-        onConfirm={startSearch}
-      />
       <FilterDialog
         open={filtersOpen}
         filters={filters}
@@ -617,7 +648,7 @@ export function JobsPage() {
         profileReady={result?.profileReady ?? false}
         jobBoards={jobBoards}
         countFor={countFor}
-        onSave={changeFilters}
+        onSave={saveFilters}
         onClose={() => setFiltersOpen(false)}
       />
       <JobDetailPanel job={openJob} onClose={() => setOpenJob(null)} />

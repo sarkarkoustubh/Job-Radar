@@ -35,6 +35,8 @@ _JOB_RE = re.compile(
     re.I,
 )
 # Not a new vacancy (on top of the feed rules: results, admit cards, answer keys, ...).
+# Hindi notices that are not vacancies: selection panel/list, result, answer key, admit card, interview schedule
+_SKIP_HI_RE = re.compile(r"चयन पैनल|चयन सूची|चयनित अभ्यर्थि|परिणाम|उत्तर कुंजी|प्रवेश पत्र|साक्षात्कार (?:कार्यक्रम|अनुसूची)|शुद्धिपत्र")
 _SKIP_RE = re.compile(
     r"\b(tender|e-?auction|rti\b|corrigendum|addendum|amendment|extension of (?:last )?date|date extended|"
     r"shortlist\w*|short-list\w*|selected candidates?|list of (?:eligible|ineligible|candidates)|"
@@ -254,7 +256,7 @@ def items_from_notice_page(html: str, base_url: str, params: dict[str, str], tod
                     continue
             elif not _JOB_RE.search(about) and not (is_doc and _JOB_RE.search(block)):
                 continue
-            if _SKIP_RE.search(about) or _NOT_A_JOB_RE.search(about) or _CLOSED_RE.search(f"{about} {block}"):
+            if _SKIP_RE.search(about) or _SKIP_HI_RE.search(about) or _NOT_A_JOB_RE.search(about) or _CLOSED_RE.search(f"{about} {block}"):
                 continue
             words = re.findall(r"[A-Za-z]+", _tidy(text))
             if not is_doc and len(words) <= _MENU_WORDS and not re.search(r"\d", text):

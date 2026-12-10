@@ -41,6 +41,7 @@ from app.jobs.service import (
     serialize_company,
     set_selected_companies,
     site_catalogue,
+    visible,
     unselect_company,
     job_detail,
 )
@@ -77,7 +78,7 @@ def list_companies(
 def list_selected(profile_id: int | None = None, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     ids = selected_company_ids(db, _profile_id(db, profile_id))
     rows = db.scalars(select(Company).where(Company.id.in_(ids)).order_by(Company.name)).all() if ids else []
-    return [serialize_company(c, True) for c in rows]
+    return [serialize_company(c, True) for c in rows if visible(c)]
 
 
 class SelectPayload(BaseModel):
@@ -179,6 +180,11 @@ def add_custom(payload: CustomPayload, db: Session = Depends(get_db)) -> dict[st
         )
         db.add(company)
         db.commit()
+    elif not visible(company):  # a built-in source the directory dropped: the user's own link brings it back as theirs
+        company.is_builtin, company.status, company.status_message = False, "new", None
+        if payload.name and payload.name.strip():
+            company.name = payload.name.strip()[:200]
+        db.commit()
     elif payload.name and payload.name.strip() and not company.is_builtin:
         company.name = payload.name.strip()[:200]
     select_companies(db, pid, [company.id])
@@ -217,6 +223,8 @@ class SearchPayload(BaseModel):
     locations: list[str] | None = None
     closing_within_days: int | None = Field(default=None, alias="closingWithinDays", ge=1, le=365)
     hide_not_eligible: bool = Field(default=False, alias="hideNotEligible")
+    # answer at once and read the sources in the background (search again to see the jobs found since)
+    background: bool = False
 
     model_config = {"populate_by_name": True}
 
@@ -232,6 +240,7 @@ def search_kwargs(payload: SearchPayload) -> dict[str, Any]:
         sort=payload.sort, all_sites=payload.all_sites, posted_from=payload.posted_from, posted_to=payload.posted_to,
         verification=payload.verification, eligibility=payload.eligibility, locations=payload.locations,
         closing_within_days=payload.closing_within_days, hide_not_eligible=payload.hide_not_eligible,
+        background=payload.background,
     )
 
 

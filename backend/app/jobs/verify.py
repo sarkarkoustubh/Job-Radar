@@ -27,7 +27,7 @@ from urllib.parse import urldefrag, urljoin, urlparse
 
 import httpx
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer, load_only
 
 from app.db.models import JobPosting, utcnow
 from app.jobs.connectors import OFFICIAL_PLATFORMS
@@ -495,7 +495,8 @@ def _safe_verify(client: httpx.Client, ref: JobRef) -> dict[str, Any]:
 
 def verify_jobs(db: Session, ids: list[int], client: httpx.Client | None = None, workers: int = WORKERS) -> int:
     """Check these jobs now (network in a thread pool, database on this session). Returns how many."""
-    rows = [j for j in db.scalars(select(JobPosting).where(JobPosting.id.in_(ids))).all() if needs_check(j)]
+    rows = [j for j in db.scalars(select(JobPosting).where(JobPosting.id.in_(ids))
+                                  .options(defer(JobPosting.official_text))).all() if needs_check(j)]
     if not rows:
         return 0
     by_id = {j.id: j for j in rows}
@@ -584,7 +585,9 @@ def due_for_check(db: Session) -> list[int]:
     """Jobs never checked, and jobs whose last check is due to be repeated (see needs_check)."""
     rows = db.scalars(select(JobPosting).where(or_(JobPosting.verified_at.is_(None),
                                                    JobPosting.verify_status.in_(("error", "not_found",
-                                                                                 "unconfirmed"))))).all()
+                                                                                 "unconfirmed"))))
+                      .options(load_only(JobPosting.id, JobPosting.verified_at, JobPosting.verify_status,
+                                         JobPosting.verify_note))).all()
     return [j.id for j in rows if needs_check(j)]
 
 

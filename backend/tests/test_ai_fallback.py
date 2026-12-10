@@ -89,4 +89,32 @@ def test_gemini_failure_falls_back_and_pauses_gemini(monkeypatch: pytest.MonkeyP
     assert p.mode == "gemini+nvidia"
     assert p.generate_json("x") == {"name": "from nvidia"}
     assert p.generate_json("x") == {"name": "again"}
-    assert calls["gemini"] == 1  # Gemini is skipped for a minute after it failed
+    assert calls["gemini"] == 2  # the main model and the backup model, then Gemini is skipped for a minute
+
+
+def test_busy_gemini_model_uses_the_backup_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GEMINI_BACKUP_MODEL", raising=False)
+    asked: list[str] = []
+
+    class Reply:
+        parsed = None
+        text = '{"name": "from backup"}'
+
+    class Models:
+        def generate_content(self, model: str, **_: Any) -> Any:
+            asked.append(model)
+            if model == "main-model":
+                raise RuntimeError("503 UNAVAILABLE")
+            return Reply()
+
+    class FakeClient:
+        models = Models()
+
+    monkeypatch.setattr(provider, "_gemini_paused_until", 0.0)
+    p = AIProvider(api_key="g-test", model="main-model")
+    if not p.gemini_configured:
+        pytest.skip("google-genai SDK not installed")
+    p._client = FakeClient()
+    assert p.generate_json("x") == {"name": "from backup"}
+    assert asked == ["main-model", provider.DEFAULT_GEMINI_BACKUP_MODEL]
+    assert provider._gemini_paused_until == 0.0  # the backup answered: Gemini is not paused

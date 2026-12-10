@@ -246,6 +246,37 @@ def test_changed_builtin_source_updates_its_row_in_place(isolated_env) -> None: 
         assert db.scalars(select(JobPosting.title).where(JobPosting.company_id == old_id)).all() == ["Old job"]
 
 
+def test_dropped_builtin_source_is_retired_and_hidden(isolated_env, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """A built-in source the directory no longer lists is hidden and not searched; listed again, it comes back."""
+    import json
+
+    from app.db.models import Company
+    from app.jobs import service
+
+    with isolated_env["SessionLocal"]() as db:
+        gone = Company(name="Old Broken Co", source_key="page:url=https://broken.example/careers", platform="page",
+                       params_json=json.dumps({"url": "https://broken.example/careers"}), is_builtin=True, status="error")
+        db.add(gone)
+        db.commit()
+        service.seed_directory(db)
+        db.refresh(gone)
+        assert gone.status == service.RETIRED
+        assert "Old Broken Co" not in [c.name for c in service.search_directory(db, "", 5000)]
+        assert service.search_directory(db, "old broken") == []
+        assert gone.id not in [c.id for c in service.site_companies(db)]
+        result = service.search_jobs(db, 1, company_ids=[gone.id], fetch=False)
+        assert result["total"] == 0
+
+        listed = service.load_directory() + [{"name": "Old Broken Co", "platform": "page",
+                                              "params": {"url": "https://broken.example/careers"}}]
+        monkeypatch.setattr(service, "load_directory", lambda: listed)
+        monkeypatch.setattr(service, "_names_cache", (0.0, frozenset(), {}))  # file unchanged: drop the cached names
+        service.seed_directory(db)
+        db.refresh(gone)
+        assert gone.status == "new"
+        assert "Old Broken Co" in [c.name for c in service.search_directory(db, "old broken")]
+
+
 def test_robots_longest_match_wins() -> None:
     """microsoft.com's careers site: "Disallow: /" first, then Allow rules for the job API (the longest match wins)."""
     from app.jobs.http import _robots_allow
@@ -378,3 +409,48 @@ def test_link_only_and_removed_directory_entries(isolated_env, tmp_path, monkeyp
     assert statuses == [{"name": "Walled Co", "companyId": walled.id, "ok": True, "linkOnly": True,
                          "message": "This site blocks automated tools.", "careersUrl": "https://walled.example/careers",
                          "jobCount": 0, "newJobs": 0, "refreshed": False}]
+
+
+def test_page_reader_drops_buttons_links_and_headings() -> None:
+    """'Apply Now' buttons, 'see more' links, PDF transcripts and headings are not jobs; real titles stay."""
+    from app.jobs.connectors.page import real_jobs
+    from app.jobs.models import JobItem
+
+    def job(title: str, url: str) -> JobItem:
+        return JobItem(source="page", external_id=title + url, title=title, company="X", url=url)
+
+    items = [job("Silicon Design Engineer", "https://x.example/job/1"), job("Apply Now", "https://x.example/job/1"),
+             job("View and Apply Job", "https://x.example/job/2"), job("और देखें", "https://x.example/n/1"),
+             job("Transcript (PDF 149KB)", "https://x.example/t.pdf"), job("Careers at Laurus Labs", "https://x.example/"),
+             job("Current Job Openings", "https://x.example/o"), job("Process Engineer", "https://x.example/apply"),
+             job("Process Engineer", "https://x.example/apply"), job("Plant Operator", "https://x.example/apply")]
+    assert [i.title for i in real_jobs(items)] == ["Silicon Design Engineer", "Process Engineer", "Plant Operator"]
+
+
+def test_hindi_selection_panels_and_results_are_not_vacancies() -> None:
+    from app.jobs.connectors.notices import _SKIP_HI_RE
+
+    assert _SKIP_HI_RE.search("भर्ती अधिसूचना संख्या 01/2025 के अंतर्गत वित्त अधिकारी के पद हेतु चयन पैनल")
+    assert _SKIP_HI_RE.search("लिखित परीक्षा का परिणाम")
+    assert not _SKIP_HI_RE.search("कैगा स्थल में वृत्तिकाग्राही प्रशिक्षु पदों की भर्ती-2025")
+
+
+def test_temporary_failure_does_not_mark_a_working_source_broken(isolated_env) -> None:  # type: ignore[no-untyped-def]
+    """A busy site or an unavailable page reader keeps the source's last status; a real failure shows the warning."""
+    import json
+
+    from app.db.models import Company, utcnow
+    from app.jobs import service
+    from app.jobs.models import FetchResult, Query
+
+    with isolated_env["SessionLocal"]() as db:
+        c = Company(name="Busy Co", source_key="page:url=https://busy.example/careers", platform="page",
+                    params_json=json.dumps({"url": "https://busy.example/careers"}), is_builtin=True, status="ok")
+        db.add(c)
+        db.commit()
+        service._apply_company_result(db, c, FetchResult(complete=False, error="The site is busy right now."), Query(), utcnow())
+        assert c.status == "ok" and c.fetch_state.get("error_at")  # still paused for 15 minutes
+        service._apply_company_result(db, c, FetchResult(complete=False, error="No job listings could be read from this page automatically."), Query(), utcnow())
+        assert c.status == "ok"
+        service._apply_company_result(db, c, FetchResult(complete=False, error="This job board was not found. Check the careers page link."), Query(), utcnow())
+        assert c.status == "error"

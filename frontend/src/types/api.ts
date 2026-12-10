@@ -313,6 +313,8 @@ export interface JobFacets {
 }
 
 export interface JobSearchRequest {
+  /** Answer at once and read the sources in the background. */
+  background?: boolean
   keywords?: string
   location?: string
   remoteOnly?: boolean
@@ -388,6 +390,8 @@ export interface JobSearchResponse {
   profileReady: boolean
   /** Jobs still being checked against their official advertisement. */
   checking: { pending: number; queued: number }
+  /** Sources still being read in the background (the list grows as each one answers). */
+  reading?: { active: boolean; total: number; done: number; pending: string[] } | null
 }
 
 export interface AddCustomCompanyResponse {

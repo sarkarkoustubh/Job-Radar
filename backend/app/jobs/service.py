@@ -5,18 +5,21 @@ Fetching happens in worker threads (network only); all database work stays on th
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
 import re
+import threading
 import time
-from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, as_completed, wait
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
-from sqlalchemy import and_, delete, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, delete, event, func, inspect as sa_inspect, or_, select
+from sqlalchemy.orm import Session, defer
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.db.models import Company, JobInsight, JobPosting, Profile, ProfileCompany, utcnow
 from app.jobs.connectors import (COMPANY_FETCHERS, FEED_PLATFORMS, FULL_LIST_PLATFORMS, OFFICIAL_PLATFORMS,
@@ -93,7 +96,9 @@ def seed_directory(db: Session) -> int:
 
     A built-in company whose source changed (e.g. Google: careers page -> its jobs feed) keeps its row: the row is
     updated in place, so its saved jobs and the users' selections stay. Nothing is ever deleted here, which also
-    keeps two copies of the app with different directory versions from damaging each other's data.
+    keeps two copies of the app with different directory versions from damaging each other's data. A built-in row
+    this directory version no longer lists is marked "retired": it is hidden and not searched (and comes back if a
+    later version lists it again).
     """
     rows = load_directory()
     specs = [SourceSpec(platform=r["platform"], params=r.get("params") or {}) for r in rows]
@@ -126,8 +131,24 @@ def seed_directory(db: Session) -> int:
         comp.industry = row.get("industry")
         comp.hq = row.get("hq")
         comp.is_builtin = True
+        if comp.status == RETIRED:
+            comp.status, comp.status_message = "new", None
+    for rest in by_name.values():  # built-in rows not listed any more and not reused above
+        for comp in rest:
+            comp.status, comp.status_message = RETIRED, "No longer in the directory: it could not be read reliably."
     db.commit()
     return added
+
+
+RETIRED = "retired"  # status of a built-in source the directory no longer lists
+# failures that say nothing about the source itself (the site or the page reader was busy)
+_TEMPORARY_RE = re.compile(r"busy|took too long|Could not connect|could be read from this page automatically|"
+                           r"Something went wrong", re.I)
+
+
+def visible(c: Company) -> bool:
+    """False for a retired built-in source (hidden from lists and never searched)."""
+    return c.status != RETIRED
 
 
 GOV_INDUSTRIES = {"Government jobs", "Academic & research", "International organisations"}
@@ -191,10 +212,11 @@ def set_selected_companies(db: Session, profile_id: int, company_ids: list[int])
 
 def search_directory(db: Session, q: str, limit: int = 40) -> list[Company]:
     listed = or_(Company.is_builtin.is_(False), Company.name.in_(directory_names()))
-    stmt = select(Company).where(listed).order_by(Company.is_builtin.desc(), Company.name)
+    shown = or_(Company.status.is_(None), Company.status != RETIRED)
+    stmt = select(Company).where(listed, shown).order_by(Company.is_builtin.desc(), Company.name)
     q = q.strip()
     if q:
-        stmt = select(Company).where(listed, func.lower(Company.name).contains(q.lower())).order_by(
+        stmt = select(Company).where(listed, shown, func.lower(Company.name).contains(q.lower())).order_by(
             func.lower(Company.name).startswith(q.lower()).desc(), Company.name
         )
     return list(db.scalars(stmt.limit(limit)).all())
@@ -251,6 +273,105 @@ def _run_board_fetch(board: str, query: Query) -> FetchResult:
         return FetchResult(complete=False, error="Something went wrong while searching this job board.")
 
 
+# ---- descriptions kept in memory --------------------------------------------------------------------------
+# A search reads every job of the chosen sources, and while sources are read in the background the page searches
+# again every few seconds. With the database on another machine (Supabase) sending every description each time is
+# slow (megabytes per search) and long transfers get cut off. So, there, jobs are read without their description:
+# the text this server saved or read before is kept here, the match score is kept per job, and a description is
+# fetched only when it is needed (features to compute, a job to check) or as a short snippet for the page shown.
+# Every change to a saved description goes through the ORM; the events below keep this copy current.
+_descriptions: dict[int, str | None] = {}
+_fits: dict[int, tuple[tuple[Any, ...], dict[str, Any] | None]] = {}
+DESCRIPTION_CACHE_MAX = 60_000
+USE_DESCRIPTION_CACHE: bool | None = None  # None: only for a database on another machine (not SQLite)
+SNIPPET_CHARS = 400
+_warming = threading.Lock()
+
+
+def _description_cache_on(db: Session) -> bool:
+    if USE_DESCRIPTION_CACHE is not None:
+        return USE_DESCRIPTION_CACHE
+    return db.get_bind().dialect.name != "sqlite"
+
+
+def _remember_description(job_id: int, text: str | None) -> None:
+    if len(_descriptions) >= DESCRIPTION_CACHE_MAX and job_id not in _descriptions:
+        _descriptions.clear()
+        _fits.clear()
+    _descriptions[job_id] = text
+    _fits.pop(job_id, None)
+
+
+@event.listens_for(JobPosting.description, "set")
+def _description_changed(target: JobPosting, value: str | None, _old: Any, _initiator: Any) -> None:
+    if target.id is not None:
+        _remember_description(target.id, value)
+
+
+@event.listens_for(JobPosting, "after_insert")
+def _job_inserted(_mapper: Any, _connection: Any, target: JobPosting) -> None:
+    _remember_description(target.id, target.__dict__.get("description"))
+
+
+def _text_loaded(j: JobPosting) -> bool:
+    return "description" not in sa_inspect(j).unloaded
+
+
+def _fetch_descriptions(db: Session, ids: list[int], chars: int | None = None) -> dict[int, str | None]:
+    col = JobPosting.description if chars is None else func.substr(JobPosting.description, 1, chars)
+    out: dict[int, str | None] = {}
+    for i in range(0, len(ids), 500):
+        for jid, text in db.execute(select(JobPosting.id, col).where(JobPosting.id.in_(ids[i:i + 500]))):
+            out[jid] = text
+    return out
+
+
+def _ensure_text(db: Session, rows: list[JobPosting]) -> None:
+    """Give rows read without their description their full text: from memory, else from the database."""
+    todo = [j for j in rows if j.id is not None and not _text_loaded(j)]
+    got = _fetch_descriptions(db, [j.id for j in todo if j.id not in _descriptions])
+    for jid, text in got.items():
+        _remember_description(jid, text)
+    for j in todo:
+        set_committed_value(j, "description", got[j.id] if j.id in got else _descriptions.get(j.id))
+
+
+def _ensure_snippet(db: Session, rows: list[JobPosting]) -> None:
+    """Enough of the description for the jobs shown (``serialize_job``'s snippet), without the whole text."""
+    todo = [j for j in rows if j.id is not None and not _text_loaded(j)]
+    heads = _fetch_descriptions(db, [j.id for j in todo if j.id not in _descriptions], SNIPPET_CHARS)
+    for j in todo:  # not remembered: only the start of the text
+        set_committed_value(j, "description", heads[j.id] if j.id in heads else _descriptions.get(j.id))
+
+
+def _warm_descriptions(ids: list[int]) -> None:
+    """Fetch the descriptions not yet in memory, a few at a time, in the background (one fetch at a time), so the
+    match scores of jobs saved before this server started also use their whole text."""
+    missing = [i for i in ids if i not in _descriptions]
+    if not missing or not _warming.acquire(blocking=False):
+        return
+
+    def run() -> None:
+        from app.db import database
+
+        try:
+            for i in range(0, len(missing), 200):
+                with database.SessionLocal() as db:
+                    for jid, text in _fetch_descriptions(db, missing[i:i + 200]).items():
+                        if jid not in _descriptions:
+                            _remember_description(jid, text)
+        except Exception:  # noqa: BLE001 - only a cache: the next search tries again
+            logger.warning("Reading job descriptions in the background failed", exc_info=True)
+        finally:
+            _warming.release()
+
+    threading.Thread(target=run, name="descriptions", daemon=True).start()
+
+
+def _md5(text: str) -> str:
+    return hashlib.md5(text.encode("utf-8")).hexdigest()  # noqa: S324 - a change check, not security
+
+
 _FIELDS = ("title", "location", "is_remote", "employment_type", "department", "experience_level", "salary", "url",
            "posted_at", "apply_by", "apply_url")
 
@@ -262,17 +383,36 @@ def save_items(db: Session, items: list[JobItem], company: Company | None, now: 
         if it.title and it.url:
             unique.setdefault((it.source, it.external_id[:300]), it)
     existing: dict[tuple[str, str], JobPosting] = {}
+    # on a remote database the saved texts are not downloaded: a description is compared by its MD5 (worked out
+    # by the database) or with the copy in memory
+    light = _description_cache_on(db)
+    digest = light and db.get_bind().dialect.name == "postgresql"
+    digests: dict[int, str | None] = {}
+
+    def load(where: Any) -> None:
+        cols = [JobPosting] + ([func.md5(JobPosting.description)] if digest else [])
+        opts = [defer(JobPosting.official_text)] + ([defer(JobPosting.description)] if light else [])
+        for row in db.execute(select(*cols).where(where).options(*opts)).all():
+            existing[(row[0].source, row[0].external_id)] = row[0]
+            if digest:
+                digests[row[0].id] = row[1]
+
     if company is not None:
-        for p in db.scalars(select(JobPosting).where(JobPosting.company_id == company.id)).all():
-            existing[(p.source, p.external_id)] = p
+        load(JobPosting.company_id == company.id)
     keys = list(unique)
     missing = [k for k in keys if k not in existing]
     for i in range(0, len(missing), 400):
         chunk = missing[i : i + 400]
-        for p in db.scalars(select(JobPosting).where(
-            JobPosting.source.in_({k[0] for k in chunk}), JobPosting.external_id.in_([k[1] for k in chunk])
-        )).all():
-            existing[(p.source, p.external_id)] = p
+        load(and_(JobPosting.source.in_({k[0] for k in chunk}), JobPosting.external_id.in_([k[1] for k in chunk])))
+
+    def text_changed(row: JobPosting, text: str) -> bool:
+        if row.id is None or _text_loaded(row):
+            return text != row.description
+        if row.id in _descriptions:
+            return text != _descriptions[row.id]
+        if row.id in digests:
+            return _md5(text) != digests[row.id]
+        return text != row.description  # loads it
     new = 0
     for key, it in unique.items():
         row = existing.get(key)
@@ -287,12 +427,13 @@ def save_items(db: Session, items: list[JobItem], company: Company | None, now: 
             if val not in (None, ""):
                 setattr(row, f, val[:200] if isinstance(val, str) and f in ("employment_type", "department", "salary") else val)
         row.url = it.url[:1000]
-        if row.title != it.title[:300] or (it.description and it.description != row.description):
+        new_text = bool(it.description) and text_changed(row, it.description or "")
+        if row.title != it.title[:300] or new_text:
             row.features_json = None  # recomputed for matching on the next search
         row.title = it.title[:300]
         row.location = (it.location or row.location or "")[:500]
         row.company_name = (it.company or (company.name if company else "") or row.company_name or "")[:200]
-        if it.description:
+        if new_text:
             row.description = it.description
         if it.detail_ref:
             row.detail_ref = it.detail_ref
@@ -326,15 +467,18 @@ def _apply_company_result(db: Session, c: Company, result: FetchResult, query: Q
     seen, new = save_items(db, result.items, c, now)
     _remember_detected_platform(db, c, result)
     if result.complete and not result.error:
-        stale = [p.id for p in db.scalars(select(JobPosting).where(JobPosting.company_id == c.id)).all()
-                 if (p.source, p.external_id) not in seen]
+        stale = [jid for jid, source, ext in db.execute(select(JobPosting.id, JobPosting.source, JobPosting.external_id)
+                                                        .where(JobPosting.company_id == c.id))
+                 if (source, ext) not in seen]
         for i in range(0, len(stale), 500):
             db.execute(delete(JobPosting).where(JobPosting.id.in_(stale[i : i + 500])))
     elif c.platform not in FULL_LIST_PLATFORMS:
         db.execute(delete(JobPosting).where(JobPosting.company_id == c.id, JobPosting.last_seen_at < now - STALE_AFTER))
     state = c.fetch_state
     if result.error and not result.items:
-        c.status, c.status_message = "error", result.error
+        # a busy site or reader is not a broken source: keep its last status (it is tried again after the pause)
+        if not (_TEMPORARY_RE.search(result.error) and c.status in ("ok", "new")):
+            c.status, c.status_message = "error", result.error
         state["error_at"] = now.isoformat()
         c.set_fetch_state(state)
     else:
@@ -346,7 +490,9 @@ def _apply_company_result(db: Session, c: Company, result: FetchResult, query: Q
         c.set_fetch_state(state)
     c.last_fetched_at = now
     c.job_count = db.scalar(select(func.count()).select_from(JobPosting).where(JobPosting.company_id == c.id)) or 0
-    return {"name": c.name, "companyId": c.id, "ok": c.status == "ok", "message": c.status_message,
+    failed = bool(result.error and not result.items)  # this search's own outcome (the saved status may be kept)
+    return {"name": c.name, "companyId": c.id, "ok": not failed and c.status == "ok",
+            "message": result.error if failed else c.status_message,
             "jobCount": c.job_count, "newJobs": new, "refreshed": True}
 
 
@@ -436,6 +582,118 @@ def refresh_sources(
     return statuses
 
 
+# --------------------------------------------------------------------------- reading in the background
+
+# What each profile's latest search is still reading: the search answers at once with the jobs saved so far, and
+# every source's jobs are saved the moment it answers, so the list grows while the user watches.
+_reading: dict[int, dict[str, Any]] = {}
+_in_flight: set[int | str] = set()  # company ids and job boards being read right now (never read twice at once)
+_reading_lock = threading.Lock()
+MAX_BACKGROUND_READS = 400  # sources read in one background search (the rest on the next search)
+
+
+def reading_state(profile_id: int) -> dict[str, Any] | None:
+    """The progress of this profile's background reading: {active, total, done, pending (a few names)}."""
+    with _reading_lock:
+        st = _reading.get(profile_id)
+        if st is None:
+            return None
+        return {"active": st["done"] < st["total"], "total": st["total"], "done": st["done"],
+                "pending": [n for n in st["names"] if n not in st["finished"]][:5]}
+
+
+def reading_statuses(profile_id: int) -> list[dict[str, Any]]:
+    with _reading_lock:
+        st = _reading.get(profile_id)
+        return list(st["statuses"]) if st else []
+
+
+def start_background_refresh(profile_id: int, companies: list[Company], boards: list[str], query: Query,
+                             force: bool = False) -> None:
+    """Start reading the sources that are due, one thread per batch; each one's jobs are saved as soon as it answers."""
+    now = utcnow()
+    statuses: list[dict[str, Any]] = []
+    for c in companies:
+        reason = link_only_reason(c)
+        if reason:
+            statuses.append({"name": c.name, "companyId": c.id, "ok": True, "linkOnly": True, "message": reason,
+                             "careersUrl": c.careers_url, "jobCount": 0, "newJobs": 0, "refreshed": False})
+    readable = [c for c in companies if not link_only_reason(c)]
+    with _reading_lock:
+        due = [c for c in readable if c.id not in _in_flight and needs_refresh(c, query, now, force)]
+        due.sort(key=lambda c: (c.last_fetched_at is not None, c.last_fetched_at or now))
+        due = due[:MAX_BACKGROUND_READS]
+        _in_flight.update(c.id for c in due)
+    due_ids = {c.id for c in due}
+    for c in readable:
+        if c.id not in due_ids:
+            statuses.append({"name": c.name, "companyId": c.id, "ok": c.status != "error", "message": c.status_message,
+                             "jobCount": c.job_count, "newJobs": 0, "refreshed": False})
+    with _reading_lock:
+        board_todo = [b for b in boards if b not in _in_flight and (force or (lambda last: last is None or now - last > TTL_QUERY)(
+            _board_cache.get(f"{b}|{query.cache_key}")))]
+        _in_flight.update(board_todo)
+    for b in boards:
+        if b not in board_todo:
+            statuses.append({"name": BOARD_NAMES[b], "board": b, "ok": True, "message": None, "newJobs": 0, "refreshed": False})
+    with _reading_lock:
+        old = _reading.get(profile_id)
+        if not due and not board_todo and old is not None and old["done"] < old["total"]:
+            return  # nothing new to read: the earlier search is still reading
+        _reading[profile_id] = state = {"total": len(due) + len(board_todo), "done": 0, "statuses": statuses,
+                                        "names": [c.name for c in due] + [BOARD_NAMES[b] for b in board_todo],
+                                        "finished": set()}
+    if not due and not board_todo:
+        return
+    jobs = [("company", c.id, c.platform, {**c.params, "name": c.name}, c.name) for c in due]
+    jobs += [("board", b, "", {}, BOARD_NAMES[b]) for b in board_todo]
+    threading.Thread(target=_read_in_background, args=(state, jobs, query), name="jobread", daemon=True).start()
+
+
+def _read_in_background(state: dict[str, Any], jobs: list[tuple[str, Any, str, dict[str, Any], str]], query: Query) -> None:
+    from app.db import database
+
+    now = utcnow()
+    pool = ThreadPoolExecutor(max_workers=MAX_WORKERS, thread_name_prefix="jobfetch")
+    futures: dict[Future[FetchResult], tuple[str, Any, str]] = {}
+    for kind, ident, platform, params, name in jobs:
+        fut = pool.submit(_run_company_fetch, platform, params, query) if kind == "company" else pool.submit(_run_board_fetch, ident, query)
+        futures[fut] = (kind, ident, name)
+    try:
+        for fut in as_completed(futures):
+            kind, ident, name = futures[fut]
+            status: dict[str, Any] | None = None
+            try:
+                with database.SessionLocal() as db:
+                    if kind == "company":
+                        c = db.get(Company, ident)
+                        if c is not None:
+                            status = _apply_company_result(db, c, fut.result(), query, now)
+                    else:
+                        result = fut.result()
+                        _seen, new = save_items(db, result.items, None, now)
+                        if not result.error:
+                            _board_cache[f"{ident}|{query.cache_key}"] = now
+                        status = {"name": BOARD_NAMES[ident], "board": ident, "ok": not result.error,
+                                  "message": result.error, "newJobs": new, "refreshed": True}
+                    db.commit()
+            except Exception:  # one source failing to save never stops the others
+                logger.exception("Saving the jobs of %s failed", name)
+            finally:
+                with _reading_lock:
+                    _in_flight.discard(ident)
+                    state["done"] += 1
+                    state["finished"].add(name)
+                    if status is not None:
+                        state["statuses"].append(status)
+    finally:
+        pool.shutdown(wait=False)
+        with _reading_lock:
+            for _kind, ident, _p, _q, _n in jobs:
+                _in_flight.discard(ident)
+            state["done"] = state["total"]
+
+
 # --------------------------------------------------------------------------- searching
 
 
@@ -450,6 +708,13 @@ def is_new(j: JobPosting, since: datetime) -> bool:
     if seen <= since:
         return False
     return not j.posted_at or j.posted_at >= (since.date() - timedelta(days=2)).isoformat()
+
+
+def _features_current(j: JobPosting) -> bool:
+    try:
+        return bool(j.features_json) and json.loads(j.features_json or "").get("v") == FEATURES_VERSION
+    except ValueError:
+        return False
 
 
 def features_of(j: JobPosting) -> dict[str, Any]:
@@ -569,7 +834,7 @@ _DOC_URL_RE = re.compile(r"\.(pdf|docx?)(\?|$)", re.I)
 def site_companies(db: Session) -> list[Company]:
     """Every job site in the directory (feeds, official notice boards, public job APIs)."""
     rows = list(db.scalars(select(Company).where(Company.platform.in_(SITE_PLATFORMS))).all())
-    return [c for c in rows if c.platform != "usajobs" or usajobs_configured()]
+    return [c for c in rows if visible(c) and (c.platform != "usajobs" or usajobs_configured())]
 
 
 SITES_PATH = Path(__file__).with_name("sites.json")
@@ -607,6 +872,8 @@ def site_catalogue(db: Session) -> dict[str, Any]:
     catalogue = json.loads(SITES_PATH.read_text(encoding="utf-8"))
     by_site: dict[str, list[Company]] = {}
     for c in db.scalars(select(Company).where(Company.is_builtin.is_(True))).all():
+        if not visible(c):
+            continue
         urls = [c.careers_url or "", str(c.params.get("url") or ""), c.domain or ""]
         for key in {_site_key(u) for u in urls if u}:
             by_site.setdefault(key, []).append(c)
@@ -687,7 +954,8 @@ def _dedupe_keys(j: JobPosting) -> list[str]:
     return keys
 
 
-def group_duplicates(rows: list[JobPosting]) -> list[tuple[JobPosting, list[JobPosting]]]:
+def group_duplicates(rows: list[JobPosting], has_text: Callable[[JobPosting], bool] | None = None,
+                     ) -> list[tuple[JobPosting, list[JobPosting]]]:
     """The same job listed on several sites becomes one entry: the best copy, plus the others."""
     parent = list(range(len(rows)))
 
@@ -712,7 +980,8 @@ def group_duplicates(rows: list[JobPosting]) -> list[tuple[JobPosting, list[JobP
     out = []
     for members in groups.values():
         members.sort(key=_job_day, reverse=True)  # newest first, then (stable) the most trustworthy copy
-        members.sort(key=lambda j: (VERIFY_RANK.get(verify_state(j), 5), j.company_id is None, not j.description))
+        with_text = has_text or (lambda j: bool(j.description))
+        members.sort(key=lambda j: (VERIFY_RANK.get(verify_state(j), 5), j.company_id is None, not with_text(j)))
         best = members[0]
         out.append((best, members[1:]))
     return out
@@ -769,8 +1038,13 @@ def search_jobs(
     locations: list[str] | None = None,
     closing_within_days: int | None = None,
     hide_not_eligible: bool = False,
+    background: bool = False,
 ) -> dict[str, Any]:
     """Refresh the chosen sources, then filter, score and sort their jobs.
+
+    ``background=True``: answer at once with the jobs saved so far while the due sources are read in the
+    background (each one's jobs saved as soon as it answers); ``reading`` in the answer tells how far that got,
+    and searching again shows the jobs found since.
 
     ``company_ids`` (default: the user's chosen companies) decides which sites are searched; ``all_sites``
     adds every job site in the directory. ``only_company_ids`` narrows the results to some of them.
@@ -784,7 +1058,8 @@ def search_jobs(
     """
     query = Query(keywords=keywords, location=location)
     ids = list(company_ids if company_ids is not None else selected_company_ids(db, profile_id))
-    companies = list(db.scalars(select(Company).where(Company.id.in_(ids))).all()) if ids else []
+    companies = [c for c in db.scalars(select(Company).where(Company.id.in_(ids))).all() if visible(c)] if ids else []
+    ids = [c.id for c in companies]
     if all_sites:
         have = {c.id for c in companies}
         for c in site_companies(db):
@@ -792,7 +1067,12 @@ def search_jobs(
                 companies.append(c)
                 ids.append(c.id)
     boards = configured_boards() if include_job_boards and (keywords.strip() or location.strip()) else []
-    statuses = refresh_sources(db, companies, boards, query, force=refresh) if fetch else []
+    if fetch and background:
+        start_background_refresh(profile_id, companies, boards, query, force=refresh)
+        statuses = reading_statuses(profile_id)
+    else:
+        statuses = refresh_sources(db, companies, boards, query, force=refresh) if fetch else []
+    reading = reading_state(profile_id) if background else None
     empty_facets: dict[str, Any] = {"jobTypes": {}, "experience": {}, "companies": [], "industries": {}, "posted": {},
                                     "verification": {}, "eligibility": {}, "locations": {}, "closing": {}}
 
@@ -804,13 +1084,20 @@ def search_jobs(
     if not scope:
         return {"jobs": [], "total": 0, "sources": statuses, "jobBoards": bool(configured_boards()),
                 "facets": empty_facets, "profileReady": not candidate_for(db, profile_id).is_empty,
-                "checking": {"pending": 0, "queued": queue_size()}}
-    stmt = select(JobPosting).where(or_(*scope))
+                "checking": {"pending": 0, "queued": queue_size()}, "reading": reading}
+    # the advertisement's own text is only needed for one job's details; on a remote database the descriptions
+    # are not sent either (see ``_descriptions``): only whether a job has one
+    cached = _description_cache_on(db)
+    light = [defer(JobPosting.official_text)] + ([defer(JobPosting.description)] if cached else [])
+    has_text_col = func.coalesce(func.length(JobPosting.description), 0) > 0
+    stmt = select(JobPosting, has_text_col).where(or_(*scope)).options(*light)
     words = _words(keywords)
     for w in words:
         like = f"%{w}%"
         stmt = stmt.where(or_(JobPosting.title.ilike(like), JobPosting.department.ilike(like), JobPosting.description.ilike(like)))
-    rows = db.scalars(stmt).all()
+    found = db.execute(stmt).all()
+    rows = [r[0] for r in found]
+    with_text = {r[0].id for r in found if r[1]}
 
     cand = candidate_for(db, profile_id)
     prof = db.get(Profile, profile_id)
@@ -844,11 +1131,16 @@ def search_jobs(
             continue
         kept.append(j)
     # jobs from an organisation's own careers site: their rules come from their own text (no network needed)
-    for j in kept:
-        if j.source in OFFICIAL_PLATFORMS and j.source != "notices" and needs_check(j):
-            apply_result(j, verify_job(None, ref_of(j)))
+    own = [j for j in kept if j.source in OFFICIAL_PLATFORMS and j.source != "notices" and needs_check(j)]
+    if cached:
+        _ensure_text(db, own)
+    for j in own:
+        apply_result(j, verify_job(None, ref_of(j)))
+    groups = group_duplicates(kept, has_text=lambda j: j.id in with_text)
+    if cached:  # jobs whose features are still to be worked out need their text
+        _ensure_text(db, [best for best, _others in groups if not _features_current(best)])
     base: list[tuple[JobPosting, dict[str, Any], list[JobPosting], dict[str, Any] | None]] = []
-    for best, others in group_duplicates(kept):
+    for best, others in groups:
         base.append((best, features_of(best), others, eligibility_of(best, applicant)))
     db.commit()  # store newly computed features
 
@@ -909,6 +1201,22 @@ def search_jobs(
     )
 
     # 3. filters, match score, sort
+    cand_sig = repr(cand)
+
+    def fit_of(j: JobPosting, feat: dict[str, Any]) -> dict[str, Any] | None:
+        if not cached:
+            return match(feat, cand, title=j.title, description=j.description, location=j.location, is_remote=j.is_remote)
+        # the text may not be here yet (``_warm_descriptions`` fetches it): then the score is from the rest, and
+        # worked out again once it is
+        text = j.description if _text_loaded(j) else _descriptions.get(j.id)
+        key = (cand_sig, -1 if text is None else len(text), j.title, j.location, j.is_remote, j.features_json)
+        hit = _fits.get(j.id)
+        if hit is not None and hit[0] == key:
+            return hit[1]
+        fit = match(feat, cand, title=j.title, description=text, location=j.location, is_remote=j.is_remote)
+        _fits[j.id] = (key, fit)
+        return fit
+
     wanted_types = {t for t in (job_types or []) if t}
     wanted_exp = {e for e in (experience or []) if e}
     wanted_ind = {i for i in (industries or []) if i}
@@ -945,7 +1253,7 @@ def search_jobs(
             d = age_days(j)
             if d is None or d > posted_within_days:
                 continue
-        fit = match(feat, cand, title=j.title, description=j.description, location=j.location, is_remote=j.is_remote)
+        fit = fit_of(j, feat)
         if min_match and (fit is None or fit["score"] < min_match):
             continue
         title_low = j.title.lower()
@@ -977,12 +1285,17 @@ def search_jobs(
             out.append({"source": label, "url": o.url, "id": o.id})
         return out
 
+    shown = scored[offset : offset + limit]
+    if cached:
+        _ensure_snippet(db, [x[0] for x in shown])
+        if not (reading and reading.get("active")):
+            _warm_descriptions([j.id for j, _f, _o, _e in base])
     page = [serialize_job(j, feat=feat, fit=fit, elig=elig, also_on=also(others))
-            for j, feat, fit, _r, others, elig in scored[offset : offset + limit]]
+            for j, feat, fit, _r, others, elig in shown]
     pending = sum(1 for j, _f, _o, _e in base if verify_state(j) == "pending")
     return {"jobs": page, "total": len(scored), "sources": statuses, "jobBoards": bool(configured_boards()),
             "facets": facets, "profileReady": not cand.is_empty,
-            "checking": {"pending": pending, "queued": queue_size()}}
+            "checking": {"pending": pending, "queued": queue_size()}, "reading": reading}
 
 
 def job_detail(db: Session, job_id: int, profile_id: int | None = None) -> dict[str, Any] | None:
